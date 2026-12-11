@@ -25,8 +25,7 @@ const STABLE_IDS = new Set(["tether", "usd-coin", "usd1-wlfi", "paypal-usd", "gl
 const THIN_LIQUIDITY_USD = 100_000;
 const MISMATCH_PCT = 30;
 
-const pct = (a: number, b: number) => (a / b - 1) * 100;
-const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
+import { pct, round } from "./premium.js";
 
 function toQuote(t: RawTicker, exchange: ExchangeId): ExchangeQuote {
   return {
