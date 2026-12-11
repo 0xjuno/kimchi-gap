@@ -77,6 +77,9 @@ td .sub { display: block; color: var(--muted); font-size: 11px; font-family: var
 .holdings button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
 .holdings button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
 .holdings .msg { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+.replay select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: 13px var(--mono); }
+.replay .s { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+.replay .msg { color: var(--muted); font-size: 12px; font-family: var(--mono); }
 
 footer.sources { margin-top: 18px; color: var(--muted); font-size: 12px; }
 footer.sources ul { margin: 6px 0; padding-left: 18px; }

@@ -3,6 +3,7 @@
 import type { Snapshot, TokenRow, Premium, Flag, ExchangeId } from "../../src/types";
 import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, shortAddr } from "./format";
 import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAULT_RPC, type Holding } from "./wallet";
+import { mountReplay } from "./replay";
 
 type Basis = Premium["basis"];
 type Vs = Premium["vs"];
@@ -91,8 +92,10 @@ function render(s: Snapshot) {
   app.append(el("div", { id: "table" }));
   app.append(el("section", { class: "detail", id: "detail" }));
   app.append(el("section", { class: "holdings card", id: "holdings" }));
+  app.append(el("section", { class: "replay card", id: "replay", style: "margin-top:14px" }));
   renderTable(s);
   renderHoldings(s);
+  mountReplay(document.getElementById("replay")!, import.meta.env.BASE_URL);
 
   const srcList = el("ul", {}, ...s.sources.map((x) => el("li", {}, el("span", { class: x.ok ? "ok" : "fail" }, x.ok ? "ok " : "FAIL "), `${x.name} · ${fmtTime(x.as_of)} · `, el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.url), x.note ? ` · ${x.note}` : "")));
   app.append(el("footer", { class: "sources" },
