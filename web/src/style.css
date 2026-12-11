@@ -40,8 +40,9 @@ header.top .meta { margin-left: auto; color: var(--muted); font-family: var(--mo
 .seg button { background: var(--panel-2); color: var(--muted); border: 0; padding: 4px 10px; font: inherit; cursor: pointer; }
 .seg button.on { background: var(--accent); color: #fff; }
 
+#table { overflow-x: auto; border-radius: 10px; }
 table.board { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-table.board th, table.board td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.board th, table.board td { padding: 7px 7px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 table.board th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--panel-2); position: sticky; top: 0; cursor: pointer; user-select: none; }
 table.board th.l, table.board td.l { text-align: left; }
 table.board tbody tr:hover { background: var(--panel-2); }

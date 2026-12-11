@@ -127,7 +127,7 @@ function renderTable(s: Snapshot) {
   const basisText = view.basis === "fx" ? "FX" : "Upbit USDT";
   const vsText = view.vs === "onchain" ? "Solana onchain" : "Coingecko global";
   const table = el("table", { class: "board" },
-    el("thead", {}, el("tr", {}, th("symbol", "Token", true), el("th", {}, "Upbit KRW"), el("th", {}, "Bithumb KRW"), el("th", {}, vsText + " USD"), th("premium", `Premium (${basisText} basis)`), th("liquidity", "Solana reserve"), th("volume", "KRW volume 24h"), th("net10k", "After costs at $10k (assumptions)"), el("th", { class: "l" }, "Flags"))),
+    el("thead", {}, el("tr", {}, th("symbol", "Token", true), el("th", {}, "Upbit KRW"), el("th", {}, "Bithumb KRW"), el("th", {}, vsText + " USD"), th("premium", `Premium (${basisText} basis)`), th("liquidity", "Solana reserve"), th("volume", "KRW volume 24h"), th("net10k", "After costs @ $10k"), el("th", { class: "l" }, "Flags"))),
   );
   const tbody = el("tbody");
   if (!rows.length) tbody.append(el("tr", {}, el("td", { class: "empty", colspan: "9" }, "No rows match the filters.")));
@@ -229,7 +229,7 @@ function impactBlock(s: Snapshot, t: TokenRow) {
     return el("div", { class: "card note", style: "margin-top:10px" }, `Can this gap be captured? No size quotes for this token (${why}). Treat the premium as a paper number.`);
   }
   const sellUsd = b.usdt_krw_upbit ? up.last_krw / b.usdt_krw_upbit : null;
-  const header = el("tr", {}, ...["Buy size (USDC)", "Tokens out", "Effective buy price", "vs onchain price", "Jupiter impact", "Route", `Sell on ${up.exchange} at ${fmtKrw(up.last_krw)} → USD on USDT basis`, "Gross difference", "After costs, under the assumptions below"].map((h) => el("th", {}, h)));
+  const header = el("tr", {}, ...["Buy size (USDC)", "Tokens out", "Effective buy price", "vs onchain price", "Jupiter impact", "Route", `Sell on ${up.exchange} at ${fmtKrw(up.last_krw)}, as USD (USDT basis)`, "Gross difference", "After costs (assumptions below)"].map((h) => el("th", {}, h)));
   const rows = t.impact.map((i) => {
     const gross = sellUsd ? pctOf(sellUsd, i.effective_price_usd) : null;
     const net = gross === null ? null : gross - COSTS.cex_taker_pct - COSTS.krw_usdt_spread_pct;
@@ -243,7 +243,7 @@ function impactBlock(s: Snapshot, t: TokenRow) {
   const asOf = t.impact[0].as_of;
   return el("div", { class: "card", style: "margin-top:10px" },
     el("div", { class: "k" }, "What would this gap be worth at size? Buy on Solana at size, sell in Korea, on paper. Quotes from the Jupiter quote API at " + fmtTime(asOf) + ". Nothing is executed and nothing here is advice."),
-    table,
+    el("div", { style: "overflow-x:auto" }, table),
     el("div", { class: "s", style: "margin-top:6px" },
       "Assumptions (not measurements): exchange taker fee ", `${COSTS.cex_taker_pct}%`, " per ", el("a", { href: COSTS.cex_fee_source.url, target: "_blank", rel: "noopener" }, COSTS.cex_fee_source.text),
       `; KRW/USDT spread ${COSTS.krw_usdt_spread_pct}%, ${COSTS.spread_note}; buy price per `, el("a", { href: COSTS.quote_source.url, target: "_blank", rel: "noopener" }, COSTS.quote_source.text),
