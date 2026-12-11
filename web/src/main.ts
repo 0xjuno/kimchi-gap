@@ -2,6 +2,7 @@
 // basis strip (two dollars), filterable table, per-token detail, and the source list.
 import type { Snapshot, TokenRow, Premium, Flag, ExchangeId } from "../../src/types";
 import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, shortAddr } from "./format";
+import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAULT_RPC, type Holding } from "./wallet";
 
 type Basis = Premium["basis"];
 type Vs = Premium["vs"];
@@ -89,7 +90,9 @@ function render(s: Snapshot) {
 
   app.append(el("div", { id: "table" }));
   app.append(el("section", { class: "detail", id: "detail" }));
+  app.append(el("section", { class: "holdings card", id: "holdings" }));
   renderTable(s);
+  renderHoldings(s);
 
   const srcList = el("ul", {}, ...s.sources.map((x) => el("li", {}, el("span", { class: x.ok ? "ok" : "fail" }, x.ok ? "ok " : "FAIL "), `${x.name} · ${fmtTime(x.as_of)} · `, el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.url), x.note ? ` · ${x.note}` : "")));
   app.append(el("footer", { class: "sources" },
@@ -232,6 +235,59 @@ function impactBlock(s: Snapshot, t: TokenRow) {
 }
 const pctOf = (a: number, b: number) => (a / b - 1) * 100;
 
+// Holdings panel: paste an address or connect an injected wallet, then see which of your Solana
+// tokens have a KRW market and how they price in Korea right now. Read-only.
+const holdings: { address: string; rows: Holding[]; msg: string; rpc: string } = { address: "", rows: [], msg: "", rpc: DEFAULT_RPC };
+
+function renderHoldings(s: Snapshot) {
+  const host = document.getElementById("holdings")!;
+  const input = el("input", { type: "text", placeholder: "Solana address (paste) or connect a wallet", value: holdings.address, spellcheck: "false" });
+  const go = el("button", {}, "Look up");
+  const conn = el("button", { class: "ghost" }, injectedProvider() ? "Connect wallet" : "No wallet detected");
+  const msg = el("span", { class: "msg" }, holdings.msg);
+  const run = async (addr: string) => {
+    if (!looksLikeAddress(addr)) { holdings.msg = "That does not look like a Solana address."; renderHoldings(s); return; }
+    holdings.address = addr.trim(); holdings.msg = `reading ${holdings.rpc} …`; renderHoldings(s);
+    try { holdings.rows = await fetchHoldings(holdings.address, holdings.rpc); holdings.msg = `${holdings.rows.length} token balances · ${fmtTime(new Date().toISOString())}`; }
+    catch (e) { holdings.rows = []; holdings.msg = `RPC error: ${String(e)}. Public RPC is rate limited; try again or set another RPC URL in the code.`; }
+    renderHoldings(s);
+  };
+  go.addEventListener("click", () => run(input.value));
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") run(input.value); });
+  conn.addEventListener("click", async () => { const a = await connectWallet(); if (a) { input.value = a; run(a); } else { holdings.msg = "No wallet connected."; renderHoldings(s); } });
+  host.replaceChildren(
+    el("div", { class: "k" }, "Your holdings in Korea. Paste any Solana address or connect a wallet (read-only, public key only). Balances via Solana JSON-RPC, priced with this snapshot."),
+    el("div", { class: "row" }, input, go, conn, msg),
+  );
+  if (!holdings.rows.length) return;
+  const byMint = new Map(s.tokens.map((t) => [t.mint, t]));
+  const matched = holdings.rows.map((h) => ({ h, t: byMint.get(h.mint) })).filter((x): x is { h: Holding; t: TokenRow } => !!x.t);
+  const others = holdings.rows.length - matched.length;
+  if (!matched.length) { host.append(el("div", { class: "msg" }, `None of these ${holdings.rows.length} balances has a KRW market on Upbit or Bithumb in this snapshot.`)); return; }
+  const table = el("table", { class: "board", style: "margin-top:8px" },
+    el("thead", {}, el("tr", {}, el("th", { class: "l" }, "Token"), el("th", {}, "Balance"), el("th", {}, "Value onchain (USD)"), el("th", {}, "Value on Upbit (KRW)"), el("th", {}, "Same KRW as USD (USDT basis)"), el("th", {}, "Korea vs onchain (USDT basis)"), el("th", { class: "l" }, "Flags"))),
+  );
+  const tb = el("tbody");
+  let totalUsd = 0;
+  for (const { h, t } of matched.sort((a, b) => (b.h.amount * (b.t.onchain?.price_usd ?? 0)) - (a.h.amount * (a.t.onchain?.price_usd ?? 0)))) {
+    const up = t.quotes.find((q) => q.exchange === "upbit") ?? t.quotes[0];
+    const usd = t.onchain?.price_usd ? h.amount * t.onchain.price_usd : null;
+    if (usd) totalUsd += usd;
+    const krw = h.amount * up.last_krw;
+    const krwAsUsd = s.basis.usdt_krw_upbit ? krw / s.basis.usdt_krw_upbit : null;
+    const p = premiumOf(t, up.exchange, "usdt_upbit", "onchain");
+    const tr = el("tr", {},
+      el("td", { class: "l" }, el("span", { class: "sym" }, t.symbol), el("span", { class: "name" }, t.name)),
+      el("td", {}, h.amount.toLocaleString("en-US", { maximumFractionDigits: 4 })), el("td", {}, fmtUsd(usd)), el("td", {}, fmtKrw(krw), el("span", { class: "sub" }, `${up.exchange} ${fmtKrw(up.last_krw)}`)), el("td", {}, fmtUsd(krwAsUsd)),
+      el("td", { class: p && p.pct >= 0 ? "pos" : "neg" }, fmtPct(p?.pct)), el("td", { class: "l" }, chips(t.flags)),
+    );
+    tr.addEventListener("click", () => { view.selected = t.coin_id; renderTable(s); renderDetail(s, t); });
+    tb.append(tr);
+  }
+  table.append(tb);
+  host.append(table, el("div", { class: "msg", style: "margin-top:6px" }, `${matched.length} of ${holdings.rows.length} balances have a KRW market (${others} do not) · matched value onchain ${fmtUsd(totalUsd)} · prices from snapshot ${fmtTime(s.generated_at)}`));
+}
+
 async function boot() {
   const app = document.getElementById("app")!;
   try {
@@ -243,6 +299,12 @@ async function boot() {
       view.selected = (snap.tokens.find((t) => t.coin_id === pre) ?? snap.tokens.find((t) => t.symbol.toLowerCase() === pre.toLowerCase()))!.coin_id;
     }
     render(snap);
+    const addr = new URLSearchParams(location.search).get("address");
+    if (addr && looksLikeAddress(addr)) {
+      holdings.address = addr;
+      renderHoldings(snap);
+      (document.querySelector("#holdings button") as HTMLButtonElement | null)?.click();
+    }
   } catch (e) {
     app.replaceChildren(el("div", { class: "empty" }, `Could not load data/latest.json (${String(e)}). Run "npm run snapshot" first.`));
   }

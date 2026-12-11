@@ -65,10 +65,18 @@ td .sub { display: block; color: var(--muted); font-size: 11px; font-family: var
 .detail { margin-top: 14px; }
 .detail h2 { font-size: 16px; margin: 0 0 8px; }
 .detail .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
-.detail table.kv { width: 100%; border-collapse: collapse; }
+.detail table.kv { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .detail table.kv td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.detail table.kv td:first-child { color: var(--muted); width: 40%; }
-.detail table.kv td:last-child { font-family: var(--mono); text-align: right; }
+.detail table.kv td:first-child { color: var(--muted); width: 38%; }
+.detail table.kv td:last-child { font-family: var(--mono); text-align: right; white-space: normal; word-break: break-all; font-size: 12px; }
+.card .k { word-break: break-word; }
+
+.holdings { margin-top: 14px; }
+.holdings .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.holdings input[type="text"] { flex: 1 1 420px; min-width: 240px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: 13px var(--mono); }
+.holdings button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.holdings button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+.holdings .msg { color: var(--muted); font-size: 12px; font-family: var(--mono); }
 
 footer.sources { margin-top: 18px; color: var(--muted); font-size: 12px; }
 footer.sources ul { margin: 6px 0; padding-left: 18px; }
