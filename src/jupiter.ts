@@ -1,0 +1,53 @@
+// Size impact from Jupiter quotes: what a buy of $1k, $10k, $50k in USDC actually pays per token on
+// Solana right now. Public lite API, no key, about 60 calls per minute. Quotes only, never a swap.
+
+export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const QUOTE = "https://lite-api.jup.ag/swap/v1/quote";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export interface JupiterQuote {
+  size_usd: number;
+  out_tokens: number;
+  effective_price_usd: number;
+  /** Jupiter's own price impact estimate, percent. */
+  jupiter_price_impact_pct: number | null;
+  route: string;
+  as_of: string;
+}
+
+let last = 0;
+async function quoteOnce(outputMint: string, amountUsdc: number): Promise<Record<string, unknown> | null> {
+  const url = `${QUOTE}?inputMint=${USDC_MINT}&outputMint=${outputMint}&amount=${Math.round(amountUsdc * 1e6)}&slippageBps=50&swapMode=ExactIn`;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const wait = 1100 - (Date.now() - last);
+    if (wait > 0) await sleep(wait);
+    last = Date.now();
+    const res = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "kimchi-gap/0.1" } });
+    if (res.status === 429 || res.status >= 500) { await sleep(res.status === 429 ? 15_000 : 3_000); continue; }
+    if (res.status === 400 || res.status === 404) return null; // no route for this size
+    if (!res.ok) throw new Error(`jupiter ${res.status}`);
+    return (await res.json()) as Record<string, unknown>;
+  }
+  return null;
+}
+
+/** Quotes for a token at several USDC sizes. decimals is the token's decimals. Missing routes are skipped. */
+export async function sizeImpact(mint: string, decimals: number, sizesUsd: number[]): Promise<JupiterQuote[]> {
+  if (mint === USDC_MINT) return [];
+  const out: JupiterQuote[] = [];
+  for (const size of sizesUsd) {
+    const q = await quoteOnce(mint, size);
+    if (!q) continue;
+    const outAmount = Number(q.outAmount);
+    if (!(outAmount > 0)) continue;
+    const tokens = outAmount / 10 ** decimals;
+    const plan = (q.routePlan as { swapInfo?: { label?: string } }[] | undefined) ?? [];
+    out.push({
+      size_usd: size, out_tokens: tokens, effective_price_usd: size / tokens,
+      jupiter_price_impact_pct: q.priceImpactPct !== undefined ? Number(q.priceImpactPct) * 100 : null,
+      route: plan.map((p) => p.swapInfo?.label ?? "?").join(" > ") || "direct",
+      as_of: new Date().toISOString(),
+    });
+  }
+  return out;
+}

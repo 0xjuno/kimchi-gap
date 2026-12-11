@@ -41,7 +41,19 @@ export interface TopPool {
   volume_24h_usd: number | null;
 }
 
+export interface SizeImpact {
+  size_usd: number;
+  out_tokens: number;
+  effective_price_usd: number;
+  /** Effective buy price over the onchain reference price, percent. */
+  vs_onchain_pct: number | null;
+  jupiter_price_impact_pct: number | null;
+  route: string;
+  as_of: string;
+}
+
 export interface OnchainQuote {
+  decimals: number | null;
   price_usd: number | null;
   total_reserve_usd: number | null;
   volume_24h_usd: number | null;
@@ -82,6 +94,8 @@ export interface TokenRow {
   global_krw: number | null;
   onchain: OnchainQuote | null;
   premiums: Premium[];
+  /** Jupiter buy quotes at fixed USDC sizes; empty when the token is thin or unrouted. */
+  impact: SizeImpact[];
   flags: Flag[];
 }
 

@@ -8,7 +8,7 @@ const GT_PUBLIC = "https://api.geckoterminal.com/api/v2";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface JsonApiPool { id: string; type: string; attributes: { address: string; name: string; reserve_in_usd?: string; volume_usd?: { h24?: string } }; relationships?: { dex?: { data?: { id: string } } } }
-interface JsonApiToken { id: string; type: string; attributes: { address: string; symbol?: string; price_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string | null } }; relationships?: { top_pools?: { data?: { id: string }[] } } }
+interface JsonApiToken { id: string; type: string; attributes: { address: string; symbol?: string; decimals?: number | null; price_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string | null } }; relationships?: { top_pools?: { data?: { id: string }[] } } }
 interface MultiTokenResponse { data?: JsonApiToken[]; included?: JsonApiPool[] }
 
 let gtLast = 0;
@@ -39,6 +39,7 @@ function parseMulti(d: MultiTokenResponse, source: OnchainQuote["source"], asOf:
     }));
     tops.sort((x, y) => (y.reserve_usd ?? 0) - (x.reserve_usd ?? 0));
     out.set(a.address, {
+      decimals: a.decimals ?? null,
       price_usd: num(a.price_usd), total_reserve_usd: num(a.total_reserve_in_usd), volume_24h_usd: num(a.volume_usd?.h24),
       top_pool: tops[0] ?? null, source, as_of: asOf,
     });

@@ -196,10 +196,41 @@ function renderDetail(s: Snapshot, t: TokenRow) {
   host.replaceChildren(
     el("h2", {}, `${t.symbol} · ${t.name} · `, el("a", { href: `https://www.coingecko.com/en/coins/${t.coin_id}`, target: "_blank", rel: "noopener" }, "Coingecko")),
     el("div", { class: "grid" }, ...quoteBlocks, onchainBlock, premiumBlock),
-    el("div", { class: "card note", style: "margin-top:10px" }, "Capturability check (size impact via Jupiter quote, deposit and withdrawal state, transfer time assumptions) is the next panel; until it ships, treat every premium here as a paper number."),
+    impactBlock(s, t),
   );
   host.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
+
+// Cost assumptions for the paper edge. Explicit on screen; change here if you disagree.
+const COSTS = { cex_taker_pct: 0.05, krw_usdt_spread_pct: 0.10, transfer_note: "Solana transfer fee is negligible; exchange withdrawal fees and transfer time are not modeled." };
+
+function impactBlock(s: Snapshot, t: TokenRow) {
+  const b = s.basis;
+  const up = t.quotes.find((q) => q.exchange === "upbit") ?? t.quotes[0];
+  if (!t.impact.length) {
+    const why = t.flags.includes("stablecoin") ? "stablecoin" : t.flags.includes("thin_liquidity") ? "pool under $100k" : t.flags.includes("mismatch_suspect") ? "mismatch suspect" : "no Jupiter route at these sizes";
+    return el("div", { class: "card note", style: "margin-top:10px" }, `Can this gap be captured? No size quotes for this token (${why}). Treat the premium as a paper number.`);
+  }
+  const sellUsd = b.usdt_krw_upbit ? up.last_krw / b.usdt_krw_upbit : null;
+  const header = el("tr", {}, ...["Buy size (USDC)", "Tokens out", "Effective buy price", "vs onchain price", "Jupiter impact", "Route", `Sell on ${up.exchange} at ${fmtKrw(up.last_krw)} → USD on USDT basis`, "Gross edge", "After costs"].map((h) => el("th", {}, h)));
+  const rows = t.impact.map((i) => {
+    const gross = sellUsd ? pctOf(sellUsd, i.effective_price_usd) : null;
+    const net = gross === null ? null : gross - COSTS.cex_taker_pct - COSTS.krw_usdt_spread_pct;
+    return el("tr", {},
+      el("td", {}, `$${i.size_usd.toLocaleString()}`), el("td", {}, i.out_tokens.toLocaleString("en-US", { maximumFractionDigits: 4 })), el("td", {}, fmtUsd(i.effective_price_usd)),
+      el("td", { class: (i.vs_onchain_pct ?? 0) > 0 ? "neg" : "pos" }, fmtPct(i.vs_onchain_pct)), el("td", {}, i.jupiter_price_impact_pct === null ? "n/a" : fmtPct(i.jupiter_price_impact_pct)), el("td", { class: "l" }, i.route),
+      el("td", {}, fmtUsd(sellUsd)), el("td", { class: (gross ?? 0) >= 0 ? "pos" : "neg" }, fmtPct(gross)), el("td", { class: (net ?? 0) >= 0 ? "pos" : "neg" }, fmtPct(net)),
+    );
+  });
+  const table = el("table", { class: "board", style: "margin-top:8px" }, el("thead", {}, header), el("tbody", {}, ...rows));
+  const asOf = t.impact[0].as_of;
+  return el("div", { class: "card", style: "margin-top:10px" },
+    el("div", { class: "k" }, "Can this gap be captured? Buy on Solana at size, sell in Korea. Quotes from Jupiter lite API, " + fmtTime(asOf) + ". Paper numbers, nothing is executed."),
+    table,
+    el("div", { class: "s", style: "margin-top:6px" }, `Costs assumed: exchange taker ${COSTS.cex_taker_pct}% + KRW/USDT spread ${COSTS.krw_usdt_spread_pct}%. ${COSTS.transfer_note} Price risk during transfer is not modeled. The reverse direction (buy in Korea, sell on Solana) needs a sell quote and is not shown.`),
+  );
+}
+const pctOf = (a: number, b: number) => (a / b - 1) * 100;
 
 async function boot() {
   const app = document.getElementById("app")!;
@@ -207,6 +238,10 @@ async function boot() {
     const res = await fetch(`${import.meta.env.BASE_URL}data/latest.json`, { cache: "no-store" });
     if (!res.ok) throw new Error(`latest.json ${res.status}`);
     const snap = (await res.json()) as Snapshot;
+    const pre = new URLSearchParams(location.search).get("token");
+    if (pre && snap.tokens.some((t) => t.coin_id === pre || t.symbol.toLowerCase() === pre.toLowerCase())) {
+      view.selected = (snap.tokens.find((t) => t.coin_id === pre) ?? snap.tokens.find((t) => t.symbol.toLowerCase() === pre.toLowerCase()))!.coin_id;
+    }
     render(snap);
   } catch (e) {
     app.replaceChildren(el("div", { class: "empty" }, `Could not load data/latest.json (${String(e)}). Run "npm run snapshot" first.`));

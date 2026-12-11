@@ -6,7 +6,10 @@ import { join } from "node:path";
 import { createCoingecko, coinsListWithPlatforms, exchangeKrwTickers, simplePrice, fxKrwPerUsd, type RawTicker } from "./coingecko.js";
 import { fetchOnchainQuotes } from "./onchain.js";
 import { fetchUpbitMarketEvents, fetchBithumbAssetStatus } from "./exchanges.js";
-import type { DollarBasis, ExchangeId, ExchangeQuote, Flag, Premium, Snapshot, SourceNote, TokenRow } from "./types.js";
+import { sizeImpact } from "./jupiter.js";
+import type { DollarBasis, ExchangeId, ExchangeQuote, Flag, Premium, SizeImpact, Snapshot, SourceNote, TokenRow } from "./types.js";
+
+const IMPACT_SIZES_USD = [1_000, 10_000, 50_000];
 
 // .env loader without a dependency. Values already in the environment win.
 function loadDotenv(path = ".env") {
@@ -133,11 +136,20 @@ async function main() {
     else if ((oc.total_reserve_usd ?? 0) < THIN_LIQUIDITY_USD) flags.add("thin_liquidity");
     if (premiums.some((p) => p.vs === "onchain" && p.basis === "fx" && Math.abs(p.pct) > MISMATCH_PCT)) flags.add("mismatch_suspect");
     if (STABLE_IDS.has(id) || (g?.usd && Math.abs(g.usd - 1) < 0.03 && /usd|eur|dai/i.test(c?.symbol ?? ""))) flags.add("stablecoin");
+    // Size impact only where it means something: priced, not thin, decimals known, not a stablecoin.
+    let impact: SizeImpact[] = [];
+    if (oc?.price_usd && oc.decimals !== null && !flags.has("thin_liquidity") && !flags.has("mismatch_suspect") && !flags.has("stablecoin")) {
+      try {
+        const qs2 = await sizeImpact(mint, oc.decimals, IMPACT_SIZES_USD);
+        impact = qs2.map((q) => ({ ...q, vs_onchain_pct: round(pct(q.effective_price_usd, oc.price_usd!)) }));
+      } catch (e) { log(`jupiter failed for ${id}: ${String(e)}`); }
+    }
     tokens.push({
       coin_id: id, symbol: (c?.symbol ?? qs[0].base).toUpperCase(), name: c?.name ?? qs[0].base, mint,
-      quotes: qs, global_usd: g?.usd ?? null, global_krw: g?.krw ?? null, onchain: oc, premiums, flags: [...flags],
+      quotes: qs, global_usd: g?.usd ?? null, global_krw: g?.krw ?? null, onchain: oc, premiums, impact, flags: [...flags],
     });
   }
+  sources.push({ name: "Jupiter lite quote API (buy quotes at $1k, $10k, $50k USDC; quotes only)", url: "https://lite-api.jup.ag/swap/v1/quote", as_of: new Date().toISOString(), ok: tokens.some((t) => t.impact.length > 0) });
   tokens.sort((a, b) => (b.onchain?.total_reserve_usd ?? 0) - (a.onchain?.total_reserve_usd ?? 0));
 
   const snap: Snapshot = {
