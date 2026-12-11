@@ -61,10 +61,19 @@ async function main() {
   const notices = await upbitListingNotices("2026-01-01T00:00:00+09:00");
   const bySymbol = new Map<string, TokenRow>();
   for (const t of snap.tokens) for (const q of t.quotes) if (q.exchange === "upbit") bySymbol.set(q.base.toUpperCase(), t);
-  const candidates: { t: TokenRow; n: Notice }[] = [];
+  // One notice per symbol: the earliest original listing notice. Follow-ups such as
+  // "(거래지원 개시 시점 추가 변경 안내)" repeat the same title stem and are skipped.
+  const firstBySymbol = new Map<string, Notice>();
   for (const n of notices) {
+    if (/변경|연기|취소/.test(n.title)) continue;
     const sym = parseKrwListing(n.title);
-    const t = sym ? bySymbol.get(sym) : undefined;
+    if (!sym) continue;
+    const prev = firstBySymbol.get(sym);
+    if (!prev || n.first_listed_at < prev.first_listed_at) firstBySymbol.set(sym, n);
+  }
+  const candidates: { t: TokenRow; n: Notice }[] = [];
+  for (const [sym, n] of firstBySymbol) {
+    const t = bySymbol.get(sym);
     if (t && t.onchain?.top_pool && !t.flags.includes("mismatch_suspect")) candidates.push({ t, n });
   }
   candidates.sort((a, b) => (b.t.onchain?.total_reserve_usd ?? 0) - (a.t.onchain?.total_reserve_usd ?? 0));
