@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { pct, round, krwToUsd, premiumPct, dollarPremiumPct, netEdgePct } from "./premium.js";
 
 test("pct and round", () => {
-  assert.equal(pct(102, 100), 2);
+  assert.equal(round(pct(102, 100), 10), 2); // raw pct carries float noise (2.0000000000000018)
   assert.equal(round(2.149, 2), 2.15);
   assert.equal(round(-0.005, 2), -0); // Math.round half toward +inf; -0 compares equal to 0
   assert.equal(round(1.23456, 3), 1.235);
