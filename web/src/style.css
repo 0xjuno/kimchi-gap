@@ -79,7 +79,7 @@ td .sub { display: block; color: var(--muted); font-size: 11px; font-family: var
 .holdings button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
 .holdings .msg { color: var(--muted); font-size: 12px; font-family: var(--mono); }
 .replay select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: 13px var(--mono); }
-.replay .s { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+.replay .s { color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; word-break: break-word; }
 .replay .msg { color: var(--muted); font-size: 12px; font-family: var(--mono); }
 
 footer.sources { margin-top: 18px; color: var(--muted); font-size: 12px; }
