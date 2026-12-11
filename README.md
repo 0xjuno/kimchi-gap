@@ -38,8 +38,9 @@ Attribution: "Data by Coingecko API" with a link is on every page, following the
 ## How Solana is used
 
 - Solana onchain data is one side of every premium: DEX prices, reserves, volumes and the top pool per token, keyed by mint address.
+- Size impact: a Jupiter quote per token for $1k, $10k and $50k USDC buys (effective price, route, Jupiter's impact estimate) feeds the capturability panel. Quotes only; nothing is swapped.
+- Holdings: paste any Solana address or connect an injected wallet (public key only) and see which of your tokens have a KRW market and how they price in Korea. Balances come from the Jupiter balances endpoint with Solana JSON-RPC as fallback; SOL, SPL and Token-2022 balances are read.
 - Pool and mint links go to Solscan so each onchain number can be checked.
-- Planned before submission: connect a Solana wallet (or paste an address) to see which of your SPL tokens trade rich or cheap in Korea right now; size impact per token from a Jupiter quote for $1k, $10k and $50k.
 
 ## Run it
 

@@ -248,15 +248,15 @@ function renderHoldings(s: Snapshot) {
   const run = async (addr: string) => {
     if (!looksLikeAddress(addr)) { holdings.msg = "That does not look like a Solana address."; renderHoldings(s); return; }
     holdings.address = addr.trim(); holdings.msg = `reading ${holdings.rpc} …`; renderHoldings(s);
-    try { holdings.rows = await fetchHoldings(holdings.address, holdings.rpc); holdings.msg = `${holdings.rows.length} token balances · ${fmtTime(new Date().toISOString())}`; }
-    catch (e) { holdings.rows = []; holdings.msg = `RPC error: ${String(e)}. Public RPC is rate limited; try again or set another RPC URL in the code.`; }
+    try { const r = await fetchHoldings(holdings.address, holdings.rpc); holdings.rows = r.rows; holdings.msg = `${r.rows.length} balances via ${r.source} · ${fmtTime(new Date().toISOString())}`; }
+    catch (e) { holdings.rows = []; holdings.msg = `Could not read balances: ${String(e)}. Try again in a moment.`; }
     renderHoldings(s);
   };
   go.addEventListener("click", () => run(input.value));
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") run(input.value); });
   conn.addEventListener("click", async () => { const a = await connectWallet(); if (a) { input.value = a; run(a); } else { holdings.msg = "No wallet connected."; renderHoldings(s); } });
   host.replaceChildren(
-    el("div", { class: "k" }, "Your holdings in Korea. Paste any Solana address or connect a wallet (read-only, public key only). Balances via Solana JSON-RPC, priced with this snapshot."),
+    el("div", { class: "k" }, "Your holdings in Korea. Paste any Solana address or connect a wallet (read-only, public key only). Balances via the Jupiter balances API with Solana JSON-RPC as fallback, priced with this snapshot."),
     el("div", { class: "row" }, input, go, conn, msg),
   );
   if (!holdings.rows.length) return;
