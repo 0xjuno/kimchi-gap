@@ -32,7 +32,7 @@ export async function mountReplay(host: HTMLElement, baseUrl: string) {
   const css = getComputedStyle(document.documentElement);
   const color = (v: string) => css.getPropertyValue(v).trim();
   const select = el("select", {});
-  for (const s of data.series) select.append(el("option", { value: s.coin_id }, `${s.symbol} · notice ${s.notice_at.slice(0, 16).replace("T", " ")} KST`));
+  for (const s of data.series) select.append(el("option", { value: s.coin_id }, `${s.symbol} | notice ${s.notice_at.slice(0, 16).replace("T", " ")} KST`));
   const summary = el("div", { class: "s", style: "margin:6px 0" });
   const canvasWrap = el("div", { style: "position:relative;height:320px" });
   const canvas = el("canvas");
@@ -45,9 +45,9 @@ export async function mountReplay(host: HTMLElement, baseUrl: string) {
     const prem = pts.map((p) => p.premium_usdt_basis_pct);
     const price = pts.map((p) => p.onchain_usd);
     summary.replaceChildren(
-      `${s.notice_title} · first premium ${fmtPct(s.summary.first_premium_pct)} · max ${fmtPct(s.summary.max_premium_pct)} · under 1% after ${s.summary.hours_to_under_1pct ?? "n/a"} h · at +72h ${fmtPct(s.summary.premium_at_72h_pct)} · pool ${s.pool.dex} ${s.pool.name}`,
+      `${s.notice_title} | first premium ${fmtPct(s.summary.first_premium_pct)} | max ${fmtPct(s.summary.max_premium_pct)} | under 1% after ${s.summary.hours_to_under_1pct ?? "n/a"} h | at +72h ${fmtPct(s.summary.premium_at_72h_pct)} | pool ${s.pool.dex} ${s.pool.name}`,
     );
-    sources.replaceChildren(`Sources: ${s.sources.join(" · ")} · premium = (Upbit KRW close ÷ Upbit KRW-USDT close) over the Solana pool hourly close, USD. Hours before the notice have no KRW price, so the premium starts at listing.`);
+    sources.replaceChildren(`Sources: ${s.sources.join(" | ")} | premium = (Upbit KRW close ÷ Upbit KRW-USDT close) over the Solana pool hourly close, USD. Hours before the notice have no KRW price, so the premium starts at listing.`);
     chart?.destroy();
     chart = new Chart(canvas, {
       type: "line",

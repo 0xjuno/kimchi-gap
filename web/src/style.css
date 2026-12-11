@@ -96,6 +96,7 @@ footer.sources a { overflow-wrap: anywhere; word-break: break-all; }
 .attribution { margin-top: 10px; font-size: 13px; }
 .attribution img { height: 16px; vertical-align: middle; margin-right: 6px; }
 .empty { padding: 24px; text-align: center; color: var(--muted); }
+.only-hidden { display: none !important; }
 @media (max-width: 760px) {
   #app { padding: 10px; }
   table.board { display: block; overflow-x: auto; }
