@@ -1,7 +1,7 @@
 // Build one snapshot: every Solana token with a KRW market on Upbit or Bithumb, its KRW price,
 // the global Coingecko price, the Solana onchain price, two dollar bases, premiums and risk flags.
 // Output: <SNAPSHOT_DIR>/latest.json plus a dated copy under history/.
-import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { createCoingecko, coinsListWithPlatforms, exchangeKrwTickers, simplePrice, fxKrwPerUsd, type RawTicker } from "./coingecko.js";
 import { fetchOnchainQuotes } from "./onchain.js";
@@ -26,21 +26,37 @@ const STABLE_IDS = new Set(["tether", "usd-coin", "usd1-wlfi", "paypal-usd", "gl
 const THIN_LIQUIDITY_USD = 100_000;
 const MISMATCH_PCT = 30;
 
-import { pct, round } from "./premium.js";
+import { pct, round, premiumPct } from "./premium.js";
 
 function toQuote(t: RawTicker, exchange: ExchangeId): ExchangeQuote {
   return {
     exchange, base: t.base, pair: `${t.base}/${t.target}`, last_krw: t.last,
-    converted_usd_cg: t.converted_last?.usd ?? null, volume_24h_krw: t.volume ?? null, volume_24h_usd_cg: t.converted_volume?.usd ?? null,
+    converted_usd_cg: t.converted_last?.usd ?? null,
+    volume_24h_base: t.volume ?? null, volume_24h_krw: t.volume !== undefined && t.volume !== null ? t.volume * t.last : null, volume_24h_usd_cg: t.converted_volume?.usd ?? null,
     is_anomaly: !!t.is_anomaly, is_stale: !!t.is_stale, trust_score: t.trust_score ?? null,
     ticker_timestamp: t.timestamp ?? null, last_fetch_at: t.last_fetch_at ?? null, trade_url: t.trade_url ?? null,
   };
+}
+
+const LOCK_STALE_MS = 40 * 60 * 1000;
+
+/** One snapshot at a time: two keyless runs share the same rate limits and both crawl. */
+function acquireLock(): () => void {
+  const lock = join(process.cwd(), ".snapshot.lock");
+  if (existsSync(lock)) {
+    const age = Date.now() - Number(readFileSync(lock, "utf8").split(" ")[1] || 0);
+    if (age < LOCK_STALE_MS) throw new Error(`another snapshot is running (lock ${lock}, ${Math.round(age / 1000)}s old); wait for it or delete the lock if it is stale`);
+  }
+  writeFileSync(lock, `${process.pid} ${Date.now()}`);
+  return () => { try { if (existsSync(lock)) unlinkSync(lock); } catch { /* ignore */ } };
 }
 
 async function main() {
   loadDotenv();
   const cg = createCoingecko();
   const outDir = process.env.SNAPSHOT_DIR ?? "web/public/data";
+  const release = acquireLock();
+  process.on("exit", release);
   const sources: SourceNote[] = [];
   const log = (s: string) => console.error(`[snapshot] ${s}`);
   log(`coingecko tier ${cg.tier} (${cg.baseUrl})`);
@@ -111,29 +127,28 @@ async function main() {
     for (const q of qs) {
       if (q.is_anomaly) flags.add("cg_anomaly");
       if (q.is_stale) flags.add("cg_stale");
-      const usdFx = basis.fx_krw_per_usd ? q.last_krw / basis.fx_krw_per_usd : null;
-      const usdUsdt = basis.usdt_krw_upbit ? q.last_krw / basis.usdt_krw_upbit : null;
-      if (oc?.price_usd) {
-        if (usdFx) premiums.push({ exchange: q.exchange, vs: "onchain", basis: "fx", pct: round(pct(usdFx, oc.price_usd)) });
-        if (usdUsdt) premiums.push({ exchange: q.exchange, vs: "onchain", basis: "usdt_upbit", pct: round(pct(usdUsdt, oc.price_usd)) });
-      }
-      if (g?.usd) {
-        if (usdFx) premiums.push({ exchange: q.exchange, vs: "global", basis: "fx", pct: round(pct(usdFx, g.usd)) });
-        if (usdUsdt) premiums.push({ exchange: q.exchange, vs: "global", basis: "usdt_upbit", pct: round(pct(usdUsdt, g.usd)) });
+      // Same pure function the unit tests cover: KRW price on a dollar basis over a comparison price.
+      for (const [basisName, divisor] of [["fx", basis.fx_krw_per_usd], ["usdt_upbit", basis.usdt_krw_upbit]] as const) {
+        for (const [vs, cmp] of [["onchain", oc?.price_usd ?? null], ["global", g?.usd ?? null]] as const) {
+          const p = premiumPct(q.last_krw, divisor, cmp);
+          if (p !== null) premiums.push({ exchange: q.exchange, vs, basis: basisName, pct: p });
+        }
       }
       if (q.exchange === "upbit") {
+        if (!upEv.ok) flags.add("upbit_status_unknown");
         const ev = upEv.map.get(`KRW-${q.base}`);
         if (ev?.warning) flags.add("upbit_warning");
         if (ev && ev.caution.length) flags.add("upbit_caution");
       }
       if (q.exchange === "bithumb") {
+        if (!btStat.ok) flags.add("bithumb_status_unknown");
         const st = btStat.map.get(q.base.toUpperCase());
         if (st && !st.deposit) flags.add("bithumb_deposit_off");
         if (st && !st.withdrawal) flags.add("bithumb_withdraw_off");
       }
     }
     if (!oc || oc.price_usd === null) flags.add("no_onchain");
-    else if ((oc.total_reserve_usd ?? 0) < THIN_LIQUIDITY_USD) flags.add("thin_liquidity");
+    else if ((oc.pool_reserve_usd ?? 0) < THIN_LIQUIDITY_USD) flags.add("thin_liquidity");
     if (premiums.some((p) => p.vs === "onchain" && p.basis === "fx" && Math.abs(p.pct) > MISMATCH_PCT)) flags.add("mismatch_suspect");
     if (STABLE_IDS.has(id) || (g?.usd && Math.abs(g.usd - 1) < 0.03 && /usd|eur|dai/i.test(c?.symbol ?? ""))) flags.add("stablecoin");
     // Size impact only where it means something: priced, not thin, decimals known, not a stablecoin.
@@ -150,7 +165,7 @@ async function main() {
     });
   }
   sources.push({ name: "Jupiter lite quote API (buy quotes at $1k, $10k, $50k USDC; quotes only)", url: "https://lite-api.jup.ag/swap/v1/quote", as_of: new Date().toISOString(), ok: tokens.some((t) => t.impact.length > 0) });
-  tokens.sort((a, b) => (b.onchain?.total_reserve_usd ?? 0) - (a.onchain?.total_reserve_usd ?? 0));
+  tokens.sort((a, b) => (b.onchain?.pool_reserve_usd ?? 0) - (a.onchain?.pool_reserve_usd ?? 0));
 
   const snap: Snapshot = {
     version: 1, generated_at: new Date().toISOString(), basis, tokens,

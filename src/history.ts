@@ -9,21 +9,21 @@ import type { History, HistoryPoint, Snapshot } from "./types.js";
 
 export const DEFAULT_MAX_POINTS = 288;
 
-async function loadPrevious(outDir: string, url: string | undefined): Promise<History | null> {
+async function loadPrevious(outDir: string, url: string | undefined): Promise<{ hist: History | null; note?: string }> {
   if (url) {
     try {
       const res = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" } as RequestInit);
-      if (res.ok) return (await res.json()) as History;
-      console.error(`[history] ${url} -> ${res.status}, starting from local or empty`);
+      if (res.ok) return { hist: (await res.json()) as History };
+      console.error(`[history] ${url} -> ${res.status}, falling back to the local file (live history may reset)`);
     } catch (e) {
-      console.error(`[history] fetch failed: ${String(e)}`);
+      console.error(`[history] fetch failed: ${String(e)}, falling back to the local file (live history may reset)`);
     }
   }
   const p = join(outDir, "history.json");
   if (existsSync(p)) {
-    try { return JSON.parse(readFileSync(p, "utf8")) as History; } catch { return null; }
+    try { return { hist: JSON.parse(readFileSync(p, "utf8")) as History, note: url ? `live history unreachable, continued from the local file at ${new Date().toISOString()}` : undefined }; } catch { return { hist: null }; }
   }
-  return null;
+  return { hist: null, note: url ? `live history unreachable, started empty at ${new Date().toISOString()}` : undefined };
 }
 
 export function pointFrom(snap: Snapshot): HistoryPoint {
@@ -38,12 +38,14 @@ export function pointFrom(snap: Snapshot): HistoryPoint {
 
 export async function appendHistory(outDir: string, snap: Snapshot, opts: { url?: string; max?: number } = {}): Promise<History> {
   const max = opts.max ?? DEFAULT_MAX_POINTS;
-  const prev = (await loadPrevious(outDir, opts.url)) ?? { version: 1 as const, max_points: max, points: [] };
+  const loaded = await loadPrevious(outDir, opts.url);
+  const prev = loaded.hist ?? { version: 1 as const, max_points: max, points: [] };
   const point = pointFrom(snap);
   const points = prev.points.filter((p) => p.t !== point.t);
   points.push(point);
   points.sort((a, b) => a.t.localeCompare(b.t));
-  const hist: History = { version: 1, max_points: max, points: points.slice(-max) };
+  const notes = [...(prev.notes ?? []), ...(loaded.note ? [loaded.note] : [])].slice(-10);
+  const hist: History = { version: 1, max_points: max, points: points.slice(-max), ...(notes.length ? { notes } : {}) };
   writeFileSync(join(outDir, "history.json"), JSON.stringify(hist));
   return hist;
 }

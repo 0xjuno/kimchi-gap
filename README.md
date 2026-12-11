@@ -6,7 +6,7 @@ Built for the Long Tail hackathon (Coingecko API x Superteam), Trading & Financi
 
 ## The one idea
 
-Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` because they sit a few percent above the global price. That "anomaly" is the Korean premium, and most of it is the dollar: on 2026-12-11 USDT traded at 1,354 KRW on Upbit against an FX rate of 1,325.5, a 2.15% dollar premium that every KRW market carries. Convert KRW prices with the Upbit USDT rate instead of FX and the median Solana token premium drops to 0.01%. What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, symbol collision) or undeliverable (deposits off, market warning).
+Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` because they sit a few percent above the global price. That "anomaly" is the Korean premium, and most of it is the dollar: in the 2026-12-11 18:49 KST snapshot USDT traded at 1,354 KRW on Upbit against an FX rate of 1,325.5, a 2.15% dollar premium that every KRW market carries (the committed `latest.json` is whatever snapshot ran last, so its numbers differ). Convert KRW prices with the Upbit USDT rate instead of FX and the median Solana token premium drops to 0.01%. What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, symbol collision) or undeliverable (deposits off, market warning).
 
 ## What is on the board
 
@@ -29,7 +29,8 @@ The product is the data. Every price on the board comes from Coingecko API; the 
 | `/exchange_rates` | dollar basis A (KRW per USD) |
 | `/simple/price` | the global aggregate price in USD and KRW as the second comparison |
 | `/onchain/networks/solana/tokens/multi/{addresses}` with `include=top_pools` | Solana onchain price, total reserve, 24h volume, top pool |
-| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | listing-day replay (planned panel) |
+| `/onchain/networks/solana/tokens/{mint}/pools?sort=h24_volume_usd_desc` | the reference pool per token: first pool by 24h volume that is paired with USDC, USDT or SOL; its price for the token is the onchain reference and its reserve is what the thin-liquidity flag looks at (the aggregate token price can follow a pool with a fake reserve) |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | listing-day replay panel (hourly series around each 2026 Upbit listing) |
 
 Keyless mode exists so a judge can run the snapshot without an account: the public host is used with a slow call gap, and the onchain quotes come from the GeckoTerminal public API (same data, same JSON shape). The source is recorded on every quote and shown in the footer. With a key (`COINGECKO_API_KEY`, `COINGECKO_API_TIER=demo|pro`) everything goes through Coingecko API.
 
@@ -44,10 +45,12 @@ Attribution: "Data by Coingecko API" with a link is on every page, following the
 
 ## Run it
 
+Node 20 or newer (tested on 24), npm, any OS. Keyless works out of the box.
+
 ```
 npm ci
-cp .env.example .env        # optional: add a Coingecko key
-npm run snapshot            # writes web/public/data/latest.json and appends history.json (about 5 minutes keyless, seconds with a key)
+copy .env.example .env      # optional: add a Coingecko key (cp on Linux and macOS)
+npm run snapshot            # writes web/public/data/latest.json and appends history.json (about 8 minutes keyless, under a minute with a key)
 npm run snapshot:check      # recomputes every premium from the raw fields, exits non-zero on any mismatch
 npm run crosscheck          # compares the snapshot's Upbit prices and the USDT basis with Upbit's own ticker right now
 npm run replay              # listing-day replay from Upbit notices and pool hourly OHLCV, writes replay.json

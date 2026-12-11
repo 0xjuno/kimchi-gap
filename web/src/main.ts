@@ -4,6 +4,7 @@ import type { Snapshot, TokenRow, Premium, Flag, ExchangeId, History } from "../
 import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, shortAddr } from "./format";
 import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAULT_RPC, type Holding } from "./wallet";
 import { mountReplay } from "./replay";
+import { netEdgePct } from "../../src/premium";
 
 type Basis = Premium["basis"];
 type Vs = Premium["vs"];
@@ -46,6 +47,8 @@ const FLAG_TEXT: Record<Flag, { label: string; title: string; level: "info" | "w
   bithumb_deposit_off: { label: "Bithumb deposit off", title: "Bithumb reports deposits for this asset are suspended. A premium you cannot deliver into is not capturable.", level: "bad" },
   bithumb_withdraw_off: { label: "Bithumb withdraw off", title: "Bithumb reports withdrawals for this asset are suspended.", level: "bad" },
   stablecoin: { label: "stable", title: "Dollar or euro stablecoin. Its KRW premium is the dollar premium itself.", level: "info" },
+  upbit_status_unknown: { label: "Upbit status unknown", title: "The Upbit market list could not be read in this snapshot, so warning and caution flags are unknown, not clear.", level: "warn" },
+  bithumb_status_unknown: { label: "Bithumb status unknown", title: "Bithumb asset status could not be read in this snapshot, so deposit and withdrawal state is unknown, not open.", level: "warn" },
 };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string | null | undefined)[]): HTMLElementTagNameMap[K] => {
@@ -79,7 +82,8 @@ function rowsFor(s: Snapshot): TokenRow[] {
       default: return 0;
     }
   };
-  rows.sort((a, b) => view.sortKey === "symbol" ? a.symbol.localeCompare(b.symbol) * view.sortDir : (key(b) - key(a)) * -view.sortDir);
+  const finite = (v: number) => (isFinite(v) ? v : -1e12); // -Infinity minus -Infinity is NaN and breaks the sort
+  rows.sort((a, b) => view.sortKey === "symbol" ? a.symbol.localeCompare(b.symbol) * view.sortDir : (finite(key(b)) - finite(key(a))) * -view.sortDir);
   return rows;
 }
 
@@ -92,7 +96,7 @@ function render(s: Snapshot) {
   app.append(el("header", { class: "top" },
     el("h1", {}, "Kimchi Gap"),
     el("span", { class: "sub" }, "Korean premium of Solana tokens on Upbit and Bithumb against Solana DEX prices. Two dollars, every number sourced and timestamped."),
-    el("div", { class: "meta" }, `snapshot ${fmtTime(gen)} (${fmtTime(gen, "UTC")}) · ${fmtAge(ageSeconds(gen))}`, el("br"), `${s.counts.solana_tokens} tokens · ${s.counts.upbit_krw_markets} Upbit KRW markets · ${s.counts.bithumb_krw_markets} Bithumb KRW markets · ${s.counts.cg_anomaly} flagged is_anomaly by Coingecko`),
+    el("div", { class: "meta" }, el("a", { href: s.attribution.url, target: "_blank", rel: "noopener" }, s.attribution.text), ` · snapshot ${fmtTime(gen)} (${fmtTime(gen, "UTC")}) · ${fmtAge(ageSeconds(gen))}`, el("br"), `${s.counts.solana_tokens} tokens · ${s.counts.upbit_krw_markets} Upbit KRW markets · ${s.counts.bithumb_krw_markets} Bithumb KRW markets · ${s.counts.cg_anomaly} flagged is_anomaly by Coingecko`),
   ));
 
   const dollarPremium = b.usdt_premium_pct_upbit;
@@ -175,7 +179,7 @@ function renderTable(s: Snapshot) {
       }
     } else pcell.append("n/a");
     tr.append(pcell);
-    tr.append(el("td", {}, fmtUsdCompact(t.onchain?.total_reserve_usd), el("span", { class: "sub" }, t.onchain ? `24h vol ${fmtUsdCompact(t.onchain.volume_24h_usd)}` : "")));
+    tr.append(el("td", {}, fmtUsdCompact(t.onchain?.pool_reserve_usd), el("span", { class: "sub" }, t.onchain?.top_pool ? `pool vol ${fmtUsdCompact(t.onchain.top_pool.volume_24h_usd)} · all pools ${fmtUsdCompact(t.onchain.total_reserve_usd)}` : "")));
     tr.append(el("td", {}, fmtUsdCompact(t.quotes.reduce((a, q) => a + (q.volume_24h_usd_cg ?? 0), 0)), el("span", { class: "sub" }, "Coingecko converted")));
     const n10 = netAt(s, t, 10_000);
     tr.append(el("td", {}, n10 === null ? el("span", { class: "sub" }, "no size quote") : el("span", { class: n10 >= 0 ? "pos" : "neg" }, fmtPct(n10)), el("span", { class: "sub" }, n10 === null ? "" : "paper, under assumptions")));
@@ -212,7 +216,7 @@ function renderDetail(s: Snapshot, t: TokenRow) {
       ["As USD on FX basis", `${fmtUsd(usdFx)} (÷ ${b.fx_krw_per_usd?.toFixed(2)})`],
       ["As USD on Upbit USDT basis", `${fmtUsd(usdUsdt)} (÷ ${b.usdt_krw_upbit})`],
       ["Coingecko's own USD conversion", fmtUsd(q.converted_usd_cg)],
-      ["24h volume", `${fmtKrw(q.volume_24h_krw)} · ${fmtUsdCompact(q.volume_24h_usd_cg)}`],
+      ["24h volume", `${q.volume_24h_base === null ? "n/a" : q.volume_24h_base.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${q.base} · ${fmtKrw(q.volume_24h_krw)} (base × last) · ${fmtUsdCompact(q.volume_24h_usd_cg)} (Coingecko converted)`],
       ["Ticker time", `${fmtTime(q.ticker_timestamp)} · fetched ${fmtTime(q.last_fetch_at)}`],
       ["Coingecko flags", `is_anomaly ${q.is_anomaly} · is_stale ${q.is_stale} · trust ${q.trust_score ?? "n/a"}`],
       ["Market page", q.trade_url ? el("a", { href: q.trade_url, target: "_blank", rel: "noopener" }, q.trade_url) : "n/a"],
@@ -221,7 +225,9 @@ function renderDetail(s: Snapshot, t: TokenRow) {
   const oc = t.onchain;
   const onchainBlock = el("div", { class: "card" }, el("div", { class: "k" }, "Solana onchain"), kv([
     ["Price", fmtUsd(oc?.price_usd)],
-    ["Total reserve (all pools)", fmtUsdCompact(oc?.total_reserve_usd)],
+    ["Price source", oc ? (oc.price_source === "pool" ? "the chosen pool's price for this token" : "aggregate token price (no paired pool found)") : "n/a"],
+    ["Chosen pool reserve", fmtUsdCompact(oc?.pool_reserve_usd)],
+    ["Reserve across all pools (as reported, can be inflated)", fmtUsdCompact(oc?.total_reserve_usd)],
     ["24h volume", fmtUsdCompact(oc?.volume_24h_usd)],
     ["Top pool", oc?.top_pool ? `${oc.top_pool.dex} · ${oc.top_pool.name} · reserve ${fmtUsdCompact(oc.top_pool.reserve_usd)}` : "none"],
     ["Pool address", oc?.top_pool ? el("a", { href: `https://solscan.io/account/${oc.top_pool.address}`, target: "_blank", rel: "noopener" }, shortAddr(oc.top_pool.address, 8)) : "n/a"],
@@ -242,11 +248,14 @@ function renderDetail(s: Snapshot, t: TokenRow) {
 // sources; change here if you disagree.
 const COSTS = {
   cex_taker_pct: 0.05,
-  cex_fee_source: { text: "Upbit fee guide (KRW market 0.05%)", url: "https://upbit.com/service_center/guide" },
+  /** Two trades in Korea: token to KRW, then KRW to USDT to compare on the USDT basis. */
+  cex_trades: 2,
+  cex_fee_source: { text: "Upbit fee guide (KRW market 0.05% per trade)", url: "https://upbit.com/service_center/guide" },
   krw_usdt_spread_pct: 0.10,
   spread_note: "our assumption for crossing the Upbit KRW-USDT book once; measure the live spread before relying on it",
   quote_source: { text: "Jupiter quote API (ExactIn, 50 bps slippage setting)", url: "https://dev.jup.ag/docs/swap-api/get-quote" },
-  transfer_note: "Solana transfer fee is negligible; exchange withdrawal fees, transfer time and price moves during transfer are not modeled.",
+  transfer_note: "The Korean sell price is the last trade, not the bid. Solana transfer fee is negligible; exchange withdrawal fees, transfer time and price moves during transfer are not modeled. Korean exchanges apply travel-rule checks to deposits from external wallets, which can delay or refuse a transfer.",
+  get total_pct() { return this.cex_taker_pct * this.cex_trades + this.krw_usdt_spread_pct; },
 };
 
 function impactBlock(s: Snapshot, t: TokenRow) {
@@ -260,7 +269,7 @@ function impactBlock(s: Snapshot, t: TokenRow) {
   const header = el("tr", {}, ...["Buy size (USDC)", "Tokens out", "Effective buy price", "vs onchain price", "Jupiter impact", "Route", `Sell on ${up.exchange} at ${fmtKrw(up.last_krw)}, as USD (USDT basis)`, "Gross difference", "After costs (assumptions below)"].map((h) => el("th", {}, h)));
   const rows = t.impact.map((i) => {
     const gross = sellUsd ? pctOf(sellUsd, i.effective_price_usd) : null;
-    const net = gross === null ? null : gross - COSTS.cex_taker_pct - COSTS.krw_usdt_spread_pct;
+    const net = sellUsd ? netEdgePct(sellUsd, i.effective_price_usd, COSTS.total_pct) : null;
     return el("tr", {},
       el("td", {}, `$${i.size_usd.toLocaleString()}`), el("td", {}, i.out_tokens.toLocaleString("en-US", { maximumFractionDigits: 4 })), el("td", {}, fmtUsd(i.effective_price_usd)),
       el("td", { class: (i.vs_onchain_pct ?? 0) > 0 ? "neg" : "pos" }, fmtPct(i.vs_onchain_pct)), el("td", {}, i.jupiter_price_impact_pct === null ? "n/a" : fmtPct(i.jupiter_price_impact_pct)), el("td", { class: "l" }, i.route),
@@ -273,7 +282,7 @@ function impactBlock(s: Snapshot, t: TokenRow) {
     el("div", { class: "k" }, "What would this gap be worth at size? Buy on Solana at size, sell in Korea, on paper. Quotes from the Jupiter quote API at " + fmtTime(asOf) + ". Nothing is executed and nothing here is advice."),
     el("div", { style: "overflow-x:auto" }, table),
     el("div", { class: "s", style: "margin-top:6px" },
-      "Assumptions (not measurements): exchange taker fee ", `${COSTS.cex_taker_pct}%`, " per ", el("a", { href: COSTS.cex_fee_source.url, target: "_blank", rel: "noopener" }, COSTS.cex_fee_source.text),
+      `Assumptions (not measurements), total ${COSTS.total_pct.toFixed(2)}%: exchange taker fee ${COSTS.cex_taker_pct}% × ${COSTS.cex_trades} trades (token to KRW, KRW to USDT) per `, el("a", { href: COSTS.cex_fee_source.url, target: "_blank", rel: "noopener" }, COSTS.cex_fee_source.text),
       `; KRW/USDT spread ${COSTS.krw_usdt_spread_pct}%, ${COSTS.spread_note}; buy price per `, el("a", { href: COSTS.quote_source.url, target: "_blank", rel: "noopener" }, COSTS.quote_source.text),
       `. ${COSTS.transfer_note} The reverse direction (buy in Korea, sell on Solana) needs a sell quote and is not shown. Edit COSTS in web/src/main.ts to use your own numbers.`),
   );
@@ -286,7 +295,7 @@ function netAt(s: Snapshot, t: TokenRow, size: number): number | null {
   const up = t.quotes.find((x) => x.exchange === "upbit") ?? t.quotes[0];
   if (!q || !up || !s.basis.usdt_krw_upbit) return null;
   const sellUsd = up.last_krw / s.basis.usdt_krw_upbit;
-  return Math.round((pctOf(sellUsd, q.effective_price_usd) - COSTS.cex_taker_pct - COSTS.krw_usdt_spread_pct) * 100) / 100;
+  return netEdgePct(sellUsd, q.effective_price_usd, COSTS.total_pct);
 }
 
 // Holdings panel: paste an address or connect an injected wallet, then see which of your Solana

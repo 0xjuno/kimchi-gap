@@ -1,15 +1,29 @@
 // Solana onchain quotes. With a Coingecko key the /onchain endpoints are used; without one the
 // GeckoTerminal public API (same data, same JSON:API shape, 30 calls per minute) stands in so a
 // judge can run the snapshot keyless. The source is recorded on every quote.
+//
+// Reference price: the aggregate token price can follow a pool with a fake reserve (SOL's reported
+// top pool by reserve was a MONERO / SOL pool), so each token's pools are listed by 24h volume and
+// the first pool paired with USDC, USDT or SOL is chosen; the token's price in that pool is the
+// reference, and that pool's reserve is what the thin-liquidity flag looks at.
 import type { CoingeckoClient } from "./coingecko.js";
 import type { OnchainQuote, TopPool } from "./types.js";
 
 const GT_PUBLIC = "https://api.geckoterminal.com/api/v2";
+const WSOL = "So11111111111111111111111111111111111111112";
+const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+const ANCHORS = new Set([USDC, USDT, WSOL]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface JsonApiPool { id: string; type: string; attributes: { address: string; name: string; reserve_in_usd?: string; volume_usd?: { h24?: string } }; relationships?: { dex?: { data?: { id: string } } } }
-interface JsonApiToken { id: string; type: string; attributes: { address: string; symbol?: string; decimals?: number | null; price_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string | null } }; relationships?: { top_pools?: { data?: { id: string }[] } } }
-interface MultiTokenResponse { data?: JsonApiToken[]; included?: JsonApiPool[] }
+interface JsonApiPool {
+  id: string; type: string;
+  attributes: { address: string; name: string; reserve_in_usd?: string; volume_usd?: { h24?: string }; base_token_price_usd?: string | null; quote_token_price_usd?: string | null };
+  relationships?: { dex?: { data?: { id: string } }; base_token?: { data?: { id: string } }; quote_token?: { data?: { id: string } } };
+}
+interface JsonApiToken { id: string; type: string; attributes: { address: string; symbol?: string; decimals?: number | null; price_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string | null } } }
+interface MultiTokenResponse { data?: JsonApiToken[] }
+interface PoolsResponse { data?: JsonApiPool[] }
 
 let gtLast = 0;
 async function gtGet<T>(path: string): Promise<T> {
@@ -26,44 +40,64 @@ async function gtGet<T>(path: string): Promise<T> {
 }
 
 const num = (v: string | number | null | undefined): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
+const mintOf = (id: string | undefined): string => (id ?? "").replace(/^solana_/, "");
 
-function parseMulti(d: MultiTokenResponse, source: OnchainQuote["source"], asOf: string): Map<string, OnchainQuote> {
-  const pools = new Map<string, JsonApiPool>((d.included ?? []).filter((x) => x.type === "pool").map((p) => [p.id, p]));
-  const out = new Map<string, OnchainQuote>();
-  for (const tok of d.data ?? []) {
-    const a = tok.attributes;
-    const rel = tok.relationships?.top_pools?.data ?? [];
-    const tops: TopPool[] = rel.map((r) => pools.get(r.id)).filter((p): p is JsonApiPool => !!p).map((p) => ({
-      address: p.attributes.address, name: p.attributes.name, dex: p.relationships?.dex?.data?.id ?? "unknown",
-      reserve_usd: num(p.attributes.reserve_in_usd), volume_24h_usd: num(p.attributes.volume_usd?.h24),
-    }));
-    tops.sort((x, y) => (y.reserve_usd ?? 0) - (x.reserve_usd ?? 0));
-    out.set(a.address, {
-      decimals: a.decimals ?? null,
-      price_usd: num(a.price_usd), total_reserve_usd: num(a.total_reserve_in_usd), volume_24h_usd: num(a.volume_usd?.h24),
-      top_pool: tops[0] ?? null, source, as_of: asOf,
-    });
-  }
-  return out;
+/** Pools of one token, highest 24h volume first (as the API sorts them). */
+async function fetchPools(cg: CoingeckoClient, mint: string): Promise<JsonApiPool[]> {
+  const path = `/networks/solana/tokens/${mint}/pools`;
+  const d = cg.hasKey
+    ? await cg.get<PoolsResponse>(`/onchain${path}`, { sort: "h24_volume_usd_desc", page: 1 })
+    : await gtGet<PoolsResponse>(`${path}?sort=h24_volume_usd_desc&page=1`);
+  return d.data ?? [];
 }
 
-/** Quotes for many Solana mints, chunked by 30 (the multi endpoint limit). */
+/** Choose the reference pool and the token's price in it. */
+function choosePool(mint: string, pools: JsonApiPool[]): { pool: TopPool; price: number | null } | null {
+  const paired = pools.filter((p) => {
+    const b = mintOf(p.relationships?.base_token?.data?.id), q = mintOf(p.relationships?.quote_token?.data?.id);
+    const other = b === mint ? q : b;
+    return (b === mint || q === mint) && ANCHORS.has(other) && other !== mint;
+  });
+  const p = paired[0] ?? pools[0];
+  if (!p) return null;
+  const b = mintOf(p.relationships?.base_token?.data?.id);
+  const price = b === mint ? num(p.attributes.base_token_price_usd) : num(p.attributes.quote_token_price_usd);
+  return {
+    pool: { address: p.attributes.address, name: p.attributes.name, dex: p.relationships?.dex?.data?.id ?? "unknown", reserve_usd: num(p.attributes.reserve_in_usd), volume_24h_usd: num(p.attributes.volume_usd?.h24) },
+    price,
+  };
+}
+
+/** Quotes for many Solana mints: aggregate token fields in chunks of 30, then one pools call per token. */
 export async function fetchOnchainQuotes(cg: CoingeckoClient, mints: string[]): Promise<Map<string, OnchainQuote>> {
   const out = new Map<string, OnchainQuote>();
   const uniq = [...new Set(mints)];
+  const source: OnchainQuote["source"] = cg.hasKey ? "coingecko-onchain" : "geckoterminal-public";
+  const tokens = new Map<string, JsonApiToken>();
   for (let i = 0; i < uniq.length; i += 30) {
     const chunk = uniq.slice(i, i + 30);
-    const asOf = new Date().toISOString();
-    let d: MultiTokenResponse;
-    let source: OnchainQuote["source"];
-    if (cg.hasKey) {
-      d = await cg.get<MultiTokenResponse>(`/onchain/networks/solana/tokens/multi/${chunk.join(",")}`, { include: "top_pools" });
-      source = "coingecko-onchain";
-    } else {
-      d = await gtGet<MultiTokenResponse>(`/networks/solana/tokens/multi/${chunk.join(",")}?include=top_pools`);
-      source = "geckoterminal-public";
-    }
-    for (const [k, v] of parseMulti(d, source, asOf)) out.set(k, v);
+    const d = cg.hasKey
+      ? await cg.get<MultiTokenResponse>(`/onchain/networks/solana/tokens/multi/${chunk.join(",")}`)
+      : await gtGet<MultiTokenResponse>(`/networks/solana/tokens/multi/${chunk.join(",")}`);
+    for (const t of d.data ?? []) tokens.set(t.attributes.address, t);
+  }
+  for (const mint of uniq) {
+    const t = tokens.get(mint);
+    if (!t) continue;
+    const a = t.attributes;
+    let chosen: ReturnType<typeof choosePool> = null;
+    try { chosen = choosePool(mint, await fetchPools(cg, mint)); } catch (e) { console.error(`[onchain] pools failed for ${mint}: ${String(e)}`); }
+    const tokenPrice = num(a.price_usd);
+    out.set(mint, {
+      decimals: a.decimals ?? null,
+      price_usd: chosen?.price ?? tokenPrice,
+      price_source: chosen?.price ? "pool" : "token",
+      total_reserve_usd: num(a.total_reserve_in_usd),
+      pool_reserve_usd: chosen?.pool.reserve_usd ?? null,
+      volume_24h_usd: num(a.volume_usd?.h24),
+      top_pool: chosen?.pool ?? null,
+      source, as_of: new Date().toISOString(),
+    });
   }
   return out;
 }

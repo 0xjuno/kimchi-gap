@@ -40,7 +40,11 @@ for (const t of s.tokens) {
   const hasOnchainPrice = !!t.onchain?.price_usd;
   if (!hasOnchainPrice && !t.flags.includes("no_onchain")) problems.push(`${t.symbol}: no onchain price but no no_onchain flag`);
   if (hasOnchainPrice && t.flags.includes("no_onchain")) problems.push(`${t.symbol}: has onchain price but flagged no_onchain`);
-  if (hasOnchainPrice && (t.onchain!.total_reserve_usd ?? 0) < 100_000 && !t.flags.includes("thin_liquidity")) problems.push(`${t.symbol}: reserve ${t.onchain!.total_reserve_usd} but no thin_liquidity flag`);
+  if (hasOnchainPrice && (t.onchain!.pool_reserve_usd ?? 0) < 100_000 && !t.flags.includes("thin_liquidity")) problems.push(`${t.symbol}: chosen pool reserve ${t.onchain!.pool_reserve_usd} but no thin_liquidity flag`);
+  if (hasOnchainPrice && (t.onchain!.pool_reserve_usd ?? 0) >= 100_000 && t.flags.includes("thin_liquidity")) problems.push(`${t.symbol}: chosen pool reserve ${t.onchain!.pool_reserve_usd} but flagged thin_liquidity`);
+  for (const q of t.quotes) {
+    if (q.volume_24h_base !== null && q.volume_24h_krw !== null && Math.abs(q.volume_24h_base * q.last_krw - q.volume_24h_krw) > 1e-6 * Math.max(1, q.volume_24h_krw)) problems.push(`${t.symbol}/${q.exchange}: volume_24h_krw is not base × last`);
+  }
   const big = t.premiums.some((p) => p.vs === "onchain" && p.basis === "fx" && Math.abs(p.pct) > 30);
   if (big !== t.flags.includes("mismatch_suspect")) problems.push(`${t.symbol}: mismatch flag inconsistent`);
   if (t.quotes.some((q) => q.is_anomaly) !== t.flags.includes("cg_anomaly")) problems.push(`${t.symbol}: cg_anomaly flag inconsistent`);

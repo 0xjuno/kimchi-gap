@@ -22,7 +22,11 @@ export interface ExchangeQuote {
   last_krw: number;
   /** Coingecko's own USD conversion of the KRW price (their FX). */
   converted_usd_cg: number | null;
+  /** 24h volume in units of the base coin, as Coingecko reports it. */
+  volume_24h_base: number | null;
+  /** 24h volume in KRW: base volume times last KRW price (our product, not a Coingecko field). */
   volume_24h_krw: number | null;
+  /** Coingecko's converted 24h volume in USD. */
   volume_24h_usd_cg: number | null;
   is_anomaly: boolean;
   is_stale: boolean;
@@ -54,9 +58,15 @@ export interface SizeImpact {
 
 export interface OnchainQuote {
   decimals: number | null;
+  /** Reference onchain price: the token's price in the chosen pool (price_source "pool"), else the aggregate token price. */
   price_usd: number | null;
+  price_source: "pool" | "token";
+  /** Sum of reserves across pools as reported; can be inflated by pools with fake reserves. Display only. */
   total_reserve_usd: number | null;
+  /** Reserve of the chosen pool. This is what the thin-liquidity flag uses. */
+  pool_reserve_usd: number | null;
   volume_24h_usd: number | null;
+  /** Chosen pool: highest 24h volume among pools paired with USDC, USDT or SOL. */
   top_pool: TopPool | null;
   source: "coingecko-onchain" | "geckoterminal-public";
   as_of: string;
@@ -81,6 +91,8 @@ export type Flag =
   | "upbit_caution"
   | "bithumb_deposit_off"
   | "bithumb_withdraw_off"
+  | "upbit_status_unknown"
+  | "bithumb_status_unknown"
   | "stablecoin";
 
 export interface TokenRow {
@@ -120,6 +132,8 @@ export interface History {
   version: 1;
   max_points: number;
   points: HistoryPoint[];
+  /** Operational notes, e.g. when the live history could not be fetched and the series continued from a local file. */
+  notes?: string[];
 }
 
 export interface Snapshot {

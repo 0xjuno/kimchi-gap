@@ -30,11 +30,11 @@ async function upbitListingNotices(sinceIso: string): Promise<Notice[]> {
   return out.filter((x) => x.first_listed_at >= sinceIso);
 }
 
-/** "레이디움(RAY) KRW, USDT 마켓 디지털 자산 추가" -> RAY when KRW or 원화 is among the markets. */
-function parseKrwListing(title: string): string | null {
-  const m = title.match(/\(([A-Z0-9]{2,10})\)\s*(.*?)마켓 디지털 자산 추가/);
-  if (!m) return null;
-  return /KRW|원화/.test(m[2]) ? m[1] : null;
+/** "레이디움(RAY) KRW, USDT 마켓 디지털 자산 추가" -> [RAY]; "에이(A), 비(B) KRW 마켓 ..." -> [A, B]. Empty when KRW is not among the markets. */
+function parseKrwListing(title: string): string[] {
+  const m = title.match(/^(.*)\)\s*(.*?)마켓 디지털 자산 추가/);
+  if (!m || !/KRW|원화/.test(m[2])) return [];
+  return [...(m[1] + ")").matchAll(/\(([A-Z0-9]{2,10})\)/g)].map((x) => x[1]);
 }
 
 interface UpbitCandle { candle_date_time_utc: string; trade_price: number; candle_acc_trade_price: number }
@@ -66,10 +66,10 @@ async function main() {
   const firstBySymbol = new Map<string, Notice>();
   for (const n of notices) {
     if (/변경|연기|취소/.test(n.title)) continue;
-    const sym = parseKrwListing(n.title);
-    if (!sym) continue;
-    const prev = firstBySymbol.get(sym);
-    if (!prev || n.first_listed_at < prev.first_listed_at) firstBySymbol.set(sym, n);
+    for (const sym of parseKrwListing(n.title)) {
+      const prev = firstBySymbol.get(sym);
+      if (!prev || n.first_listed_at < prev.first_listed_at) firstBySymbol.set(sym, n);
+    }
   }
   const candidates: { t: TokenRow; n: Notice }[] = [];
   for (const [sym, n] of firstBySymbol) {
@@ -91,7 +91,8 @@ async function main() {
       onchain = new Map(rows.map((r) => [r.t, { c: r.c, v: r.v }]));
     } catch (e) { log(`${t.symbol}: pool ohlcv failed ${String(e)}`); continue; }
     const toIso = new Date((endSec + 3600) * 1000).toISOString();
-    const krw = await upbitHourly(`KRW-${t.symbol}`, toIso, HOURS * 2 + 2);
+    const market = `KRW-${t.quotes.find((q) => q.exchange === "upbit")?.base ?? t.symbol}`; // Upbit's own symbol, not Coingecko's
+    const krw = await upbitHourly(market, toIso, HOURS * 2 + 2);
     const usdt = await upbitHourly("KRW-USDT", toIso, HOURS * 2 + 2);
     const points: ReplayPoint[] = [];
     for (let s = startSec; s <= endSec; s += 3600) {
@@ -99,7 +100,7 @@ async function main() {
       const k = krw.get(s);
       const u = usdt.get(s);
       const prem = oc && k && u ? round(pct(k.trade_price / u.trade_price, oc.c)) : null;
-      points.push({ t: s, hours_from_notice: Math.round((s - noticeSec) / 3600), onchain_usd: oc?.c ?? null, onchain_vol_usd: oc?.v ?? null, upbit_krw: k?.trade_price ?? null, upbit_krw_volume: k?.candle_acc_trade_price ?? null, usdt_krw: u?.trade_price ?? null, premium_usdt_basis_pct: prem });
+      points.push({ t: s, hours_from_notice: Math.round((s - (startSec + HOURS * 3600)) / 3600), onchain_usd: oc?.c ?? null, onchain_vol_usd: oc?.v ?? null, upbit_krw: k?.trade_price ?? null, upbit_krw_volume: k?.candle_acc_trade_price ?? null, usdt_krw: u?.trade_price ?? null, premium_usdt_basis_pct: prem });
     }
     const withPrem = points.filter((p) => p.premium_usdt_basis_pct !== null);
     const first = withPrem[0]?.premium_usdt_basis_pct ?? null;
@@ -112,7 +113,7 @@ async function main() {
       summary: { first_premium_pct: first, max_premium_pct: max, hours_to_under_1pct: under1 ? under1.hours_from_notice : null, premium_at_72h_pct: at72 },
       sources: [
         cg.hasKey ? `Coingecko onchain pools/${pool.address}/ohlcv/hour` : `GeckoTerminal public pools/${pool.address}/ohlcv/hour (keyless stand-in)`,
-        `Upbit candles/minutes/60 KRW-${t.symbol}`, "Upbit candles/minutes/60 KRW-USDT", `Upbit announcement ${n.id}`,
+        `Upbit candles/minutes/60 ${market}`, "Upbit candles/minutes/60 KRW-USDT", `Upbit announcement ${n.id}`,
       ],
     });
     log(`${t.symbol}: notice ${n.first_listed_at}, onchain hours ${onchain.size}, upbit hours ${krw.size}, premium points ${withPrem.length}, first ${first}% max ${max}% under1 at h${under1?.hours_from_notice ?? "n/a"}`);
