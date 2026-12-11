@@ -241,7 +241,8 @@ function renderDetail(s: Snapshot, t: TokenRow) {
     el("div", { class: "grid" }, ...quoteBlocks, onchainBlock, premiumBlock),
     impactBlock(s, t),
   );
-  host.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  // Not when embedded or in a single-section view: scrollIntoView would scroll the embedding box too.
+  if (window.parent === window && !new URLSearchParams(location.search).get("only")) host.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 // Cost assumptions for the paper edge. They are assumptions, shown as such on screen with their
