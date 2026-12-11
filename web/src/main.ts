@@ -50,6 +50,7 @@ function rowsFor(s: Snapshot): TokenRow[] {
       case "premium": return premiumOf(t, view.exchange, view.basis, view.vs)?.pct ?? -Infinity;
       case "liquidity": return t.onchain?.total_reserve_usd ?? -Infinity;
       case "volume": return t.quotes.reduce((a, q) => a + (q.volume_24h_usd_cg ?? 0), 0);
+      case "net10k": return netAt(s, t, 10_000) ?? -Infinity;
       case "symbol": return 0;
       default: return 0;
     }
@@ -126,10 +127,10 @@ function renderTable(s: Snapshot) {
   const basisText = view.basis === "fx" ? "FX" : "Upbit USDT";
   const vsText = view.vs === "onchain" ? "Solana onchain" : "Coingecko global";
   const table = el("table", { class: "board" },
-    el("thead", {}, el("tr", {}, th("symbol", "Token", true), el("th", {}, "Upbit KRW"), el("th", {}, "Bithumb KRW"), el("th", {}, vsText + " USD"), th("premium", `Premium (${basisText} basis)`), th("liquidity", "Solana reserve"), th("volume", "KRW volume 24h"), el("th", { class: "l" }, "Flags"))),
+    el("thead", {}, el("tr", {}, th("symbol", "Token", true), el("th", {}, "Upbit KRW"), el("th", {}, "Bithumb KRW"), el("th", {}, vsText + " USD"), th("premium", `Premium (${basisText} basis)`), th("liquidity", "Solana reserve"), th("volume", "KRW volume 24h"), th("net10k", "After costs at $10k (assumptions)"), el("th", { class: "l" }, "Flags"))),
   );
   const tbody = el("tbody");
-  if (!rows.length) tbody.append(el("tr", {}, el("td", { class: "empty", colspan: "8" }, "No rows match the filters.")));
+  if (!rows.length) tbody.append(el("tr", {}, el("td", { class: "empty", colspan: "9" }, "No rows match the filters.")));
   const maxAbs = Math.max(0.5, ...rows.map((t) => Math.abs(premiumOf(t, view.exchange, view.basis, view.vs)?.pct ?? 0)).filter((x) => isFinite(x) && x < 50));
   for (const t of rows) {
     const up = t.quotes.find((q) => q.exchange === "upbit");
@@ -148,6 +149,8 @@ function renderTable(s: Snapshot) {
     tr.append(pcell);
     tr.append(el("td", {}, fmtUsdCompact(t.onchain?.total_reserve_usd), el("span", { class: "sub" }, t.onchain ? `24h vol ${fmtUsdCompact(t.onchain.volume_24h_usd)}` : "")));
     tr.append(el("td", {}, fmtUsdCompact(t.quotes.reduce((a, q) => a + (q.volume_24h_usd_cg ?? 0), 0)), el("span", { class: "sub" }, "Coingecko converted")));
+    const n10 = netAt(s, t, 10_000);
+    tr.append(el("td", {}, n10 === null ? el("span", { class: "sub" }, "no size quote") : el("span", { class: n10 >= 0 ? "pos" : "neg" }, fmtPct(n10)), el("span", { class: "sub" }, n10 === null ? "" : "paper, see detail")));
     tr.append(el("td", { class: "l" }, chips(t.flags)));
     tr.addEventListener("click", () => { view.selected = t.coin_id; renderTable(s); renderDetail(s, t); });
     tbody.append(tr);
@@ -207,8 +210,16 @@ function renderDetail(s: Snapshot, t: TokenRow) {
   host.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-// Cost assumptions for the paper edge. Explicit on screen; change here if you disagree.
-const COSTS = { cex_taker_pct: 0.05, krw_usdt_spread_pct: 0.10, transfer_note: "Solana transfer fee is negligible; exchange withdrawal fees and transfer time are not modeled." };
+// Cost assumptions for the paper edge. They are assumptions, shown as such on screen with their
+// sources; change here if you disagree.
+const COSTS = {
+  cex_taker_pct: 0.05,
+  cex_fee_source: { text: "Upbit fee guide (KRW market 0.05%)", url: "https://upbit.com/service_center/guide" },
+  krw_usdt_spread_pct: 0.10,
+  spread_note: "our assumption for crossing the Upbit KRW-USDT book once; measure the live spread before relying on it",
+  quote_source: { text: "Jupiter quote API (ExactIn, 50 bps slippage setting)", url: "https://dev.jup.ag/docs/swap-api/get-quote" },
+  transfer_note: "Solana transfer fee is negligible; exchange withdrawal fees, transfer time and price moves during transfer are not modeled.",
+};
 
 function impactBlock(s: Snapshot, t: TokenRow) {
   const b = s.basis;
@@ -218,7 +229,7 @@ function impactBlock(s: Snapshot, t: TokenRow) {
     return el("div", { class: "card note", style: "margin-top:10px" }, `Can this gap be captured? No size quotes for this token (${why}). Treat the premium as a paper number.`);
   }
   const sellUsd = b.usdt_krw_upbit ? up.last_krw / b.usdt_krw_upbit : null;
-  const header = el("tr", {}, ...["Buy size (USDC)", "Tokens out", "Effective buy price", "vs onchain price", "Jupiter impact", "Route", `Sell on ${up.exchange} at ${fmtKrw(up.last_krw)} → USD on USDT basis`, "Gross edge", "After costs"].map((h) => el("th", {}, h)));
+  const header = el("tr", {}, ...["Buy size (USDC)", "Tokens out", "Effective buy price", "vs onchain price", "Jupiter impact", "Route", `Sell on ${up.exchange} at ${fmtKrw(up.last_krw)} → USD on USDT basis`, "Gross difference", "After costs, under the assumptions below"].map((h) => el("th", {}, h)));
   const rows = t.impact.map((i) => {
     const gross = sellUsd ? pctOf(sellUsd, i.effective_price_usd) : null;
     const net = gross === null ? null : gross - COSTS.cex_taker_pct - COSTS.krw_usdt_spread_pct;
@@ -231,12 +242,24 @@ function impactBlock(s: Snapshot, t: TokenRow) {
   const table = el("table", { class: "board", style: "margin-top:8px" }, el("thead", {}, header), el("tbody", {}, ...rows));
   const asOf = t.impact[0].as_of;
   return el("div", { class: "card", style: "margin-top:10px" },
-    el("div", { class: "k" }, "Can this gap be captured? Buy on Solana at size, sell in Korea. Quotes from Jupiter lite API, " + fmtTime(asOf) + ". Paper numbers, nothing is executed."),
+    el("div", { class: "k" }, "What would this gap be worth at size? Buy on Solana at size, sell in Korea, on paper. Quotes from the Jupiter quote API at " + fmtTime(asOf) + ". Nothing is executed and nothing here is advice."),
     table,
-    el("div", { class: "s", style: "margin-top:6px" }, `Costs assumed: exchange taker ${COSTS.cex_taker_pct}% + KRW/USDT spread ${COSTS.krw_usdt_spread_pct}%. ${COSTS.transfer_note} Price risk during transfer is not modeled. The reverse direction (buy in Korea, sell on Solana) needs a sell quote and is not shown.`),
+    el("div", { class: "s", style: "margin-top:6px" },
+      "Assumptions (not measurements): exchange taker fee ", `${COSTS.cex_taker_pct}%`, " per ", el("a", { href: COSTS.cex_fee_source.url, target: "_blank", rel: "noopener" }, COSTS.cex_fee_source.text),
+      `; KRW/USDT spread ${COSTS.krw_usdt_spread_pct}%, ${COSTS.spread_note}; buy price per `, el("a", { href: COSTS.quote_source.url, target: "_blank", rel: "noopener" }, COSTS.quote_source.text),
+      `. ${COSTS.transfer_note} The reverse direction (buy in Korea, sell on Solana) needs a sell quote and is not shown. Edit COSTS in web/src/main.ts to use your own numbers.`),
   );
 }
 const pctOf = (a: number, b: number) => (a / b - 1) * 100;
+
+/** Paper result after costs for a buy of `size` USDC on Solana sold on the token's Upbit (or first) market, USDT basis. */
+function netAt(s: Snapshot, t: TokenRow, size: number): number | null {
+  const q = t.impact.find((i) => i.size_usd === size);
+  const up = t.quotes.find((x) => x.exchange === "upbit") ?? t.quotes[0];
+  if (!q || !up || !s.basis.usdt_krw_upbit) return null;
+  const sellUsd = up.last_krw / s.basis.usdt_krw_upbit;
+  return Math.round((pctOf(sellUsd, q.effective_price_usd) - COSTS.cex_taker_pct - COSTS.krw_usdt_spread_pct) * 100) / 100;
+}
 
 // Holdings panel: paste an address or connect an injected wallet, then see which of your Solana
 // tokens have a KRW market and how they price in Korea right now. Read-only.
