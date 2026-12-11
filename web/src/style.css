@@ -84,7 +84,8 @@ td .sub { display: block; color: var(--muted); font-size: 11px; font-family: var
 
 footer.sources { margin-top: 18px; color: var(--muted); font-size: 12px; }
 footer.sources ul { margin: 6px 0; padding-left: 18px; }
-footer.sources li { font-family: var(--mono); }
+footer.sources li { font-family: var(--mono); overflow-wrap: anywhere; }
+footer.sources a { overflow-wrap: anywhere; word-break: break-all; }
 .ok { color: var(--pos); }
 .fail { color: var(--neg); }
 .attribution { margin-top: 10px; font-size: 13px; }
