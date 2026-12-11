@@ -47,10 +47,15 @@ Attribution: "Data by Coingecko API" with a link is on every page, following the
 ```
 npm ci
 cp .env.example .env        # optional: add a Coingecko key
-npm run snapshot            # writes web/public/data/latest.json (about 2 minutes keyless)
+npm run snapshot            # writes web/public/data/latest.json and appends history.json (about 5 minutes keyless, seconds with a key)
 npm run snapshot:check      # recomputes every premium from the raw fields, exits non-zero on any mismatch
+npm run crosscheck          # compares the snapshot's Upbit prices and the USDT basis with Upbit's own ticker right now
+npm run replay              # listing-day replay from Upbit notices and pool hourly OHLCV, writes replay.json
+npm test                    # unit tests for the premium arithmetic
 npm run dev                 # http://localhost:5173
 ```
+
+`history.json` is a rolling record (default 288 points, two days at ten-minute snapshots) of the two dollars, the dollar premium and each token's premium on the USDT basis; the board draws it as sparklines. In Actions the previous history is fetched from the live site before appending, because each deploy replaces the files.
 
 `npm run build` produces a static site in `web/dist`. The GitHub Actions workflow runs the snapshot every 10 minutes with the key in a repository secret, checks the numbers, and deploys to GitHub Pages. The key never enters the repository or the browser.
 

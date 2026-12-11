@@ -7,6 +7,7 @@ import { createCoingecko, coinsListWithPlatforms, exchangeKrwTickers, simplePric
 import { fetchOnchainQuotes } from "./onchain.js";
 import { fetchUpbitMarketEvents, fetchBithumbAssetStatus } from "./exchanges.js";
 import { sizeImpact } from "./jupiter.js";
+import { appendHistory } from "./history.js";
 import type { DollarBasis, ExchangeId, ExchangeQuote, Flag, Premium, SizeImpact, Snapshot, SourceNote, TokenRow } from "./types.js";
 
 const IMPACT_SIZES_USD = [1_000, 10_000, 50_000];
@@ -165,7 +166,8 @@ async function main() {
   mkdirSync(join(outDir, "history"), { recursive: true });
   writeFileSync(join(outDir, "latest.json"), JSON.stringify(snap, null, 1));
   writeFileSync(join(outDir, "history", `${snap.generated_at.replace(/[:.]/g, "-")}.json`), JSON.stringify(snap));
-  log(`wrote ${join(outDir, "latest.json")} tokens ${tokens.length}, coingecko calls ${cg.calls}`);
+  const hist = await appendHistory(outDir, snap, { url: process.env.HISTORY_URL || undefined });
+  log(`wrote ${join(outDir, "latest.json")} tokens ${tokens.length}, coingecko calls ${cg.calls}, history points ${hist.points.length}`);
   console.log(JSON.stringify({ generated_at: snap.generated_at, basis, counts: snap.counts, sources: sources.map((s) => `${s.ok ? "ok" : "FAIL"} ${s.name}`) }, null, 2));
 }
 

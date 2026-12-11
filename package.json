@@ -11,6 +11,7 @@
     "snapshot": "tsx src/snapshot.ts",
     "snapshot:check": "tsx src/check-snapshot.ts",
     "replay": "tsx src/replay.ts",
+    "crosscheck": "tsx src/crosscheck.ts",
     "dev": "vite --config web/vite.config.ts",
     "build": "vite build --config web/vite.config.ts",
     "preview": "vite preview --config web/vite.config.ts",

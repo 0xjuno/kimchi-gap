@@ -58,6 +58,11 @@ td .sub { display: block; color: var(--muted); font-size: 11px; font-family: var
 .bar { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 6px; background: var(--pos); opacity: 0.7; }
 .bar.neg { background: var(--neg); }
 
+svg.spark { display: inline-block; vertical-align: middle; overflow: visible; }
+svg.spark path { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+svg.spark circle { fill: var(--accent); }
+svg.spark line.zero { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 2; }
+
 .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
 .chip { font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); background: var(--panel-2); cursor: help; }
 .chip.warn { border-color: var(--warn); color: var(--warn); }

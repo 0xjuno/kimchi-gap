@@ -107,6 +107,21 @@ export interface SourceNote {
   note?: string;
 }
 
+export interface HistoryPoint {
+  t: string;
+  fx: number | null;
+  usdt: number | null;
+  dollar_premium_pct: number | null;
+  /** coin_id -> Upbit vs Solana onchain premium on the USDT basis, percent. */
+  premium: Record<string, number | null>;
+}
+
+export interface History {
+  version: 1;
+  max_points: number;
+  points: HistoryPoint[];
+}
+
 export interface Snapshot {
   version: 1;
   generated_at: string;

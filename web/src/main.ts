@@ -1,6 +1,6 @@
 // Kimchi Gap watchboard. Reads data/latest.json produced by the snapshot builder and renders:
 // basis strip (two dollars), filterable table, per-token detail, and the source list.
-import type { Snapshot, TokenRow, Premium, Flag, ExchangeId } from "../../src/types";
+import type { Snapshot, TokenRow, Premium, Flag, ExchangeId, History } from "../../src/types";
 import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, shortAddr } from "./format";
 import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAULT_RPC, type Holding } from "./wallet";
 import { mountReplay } from "./replay";
@@ -10,6 +10,30 @@ type Vs = Premium["vs"];
 interface View { basis: Basis; vs: Vs; exchange: ExchangeId | "any"; hideStable: boolean; liquidOnly: boolean; q: string; sortKey: string; sortDir: 1 | -1; selected: string | null }
 
 const view: View = { basis: "usdt_upbit", vs: "onchain", exchange: "any", hideStable: true, liquidOnly: true, q: "", sortKey: "premium", sortDir: -1, selected: null };
+let hist: History | null = null;
+
+/** Inline SVG sparkline. Null gaps break the line. Returns null when fewer than 2 numeric points. */
+function spark(values: (number | null)[], w = 84, h = 20, title = ""): SVGSVGElement | null {
+  const nums = values.filter((v): v is number => v !== null && isFinite(v));
+  if (nums.length < 2) return null;
+  const min = Math.min(...nums), max = Math.max(...nums);
+  const span = max - min || 1;
+  const n = values.length;
+  const x = (i: number) => (n === 1 ? 0 : (i / (n - 1)) * (w - 2)) + 1;
+  const y = (v: number) => h - 2 - ((v - min) / span) * (h - 4);
+  let d = "", pen = false;
+  values.forEach((v, i) => { if (v === null || !isFinite(v)) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `; pen = true; });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("width", String(w)); svg.setAttribute("height", String(h)); svg.setAttribute("class", "spark");
+  if (min < 0 && max > 0) { const z = document.createElementNS("http://www.w3.org/2000/svg", "line"); z.setAttribute("x1", "1"); z.setAttribute("x2", String(w - 1)); z.setAttribute("y1", y(0).toFixed(1)); z.setAttribute("y2", y(0).toFixed(1)); z.setAttribute("class", "zero"); svg.append(z); }
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d.trim()); svg.append(p);
+  const last = nums[nums.length - 1];
+  const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle"); dot.setAttribute("cx", x(values.length - 1).toFixed(1)); dot.setAttribute("cy", y(last).toFixed(1)); dot.setAttribute("r", "1.8"); svg.append(dot);
+  const t = document.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = title || `${values.length} snapshots · min ${min.toFixed(2)} · max ${max.toFixed(2)}`; svg.append(t);
+  return svg;
+}
+
+function tokenSeries(coinId: string): (number | null)[] { return hist ? hist.points.map((p) => p.premium[coinId] ?? null) : []; }
 
 const FLAG_TEXT: Record<Flag, { label: string; title: string; level: "info" | "warn" | "bad" }> = {
   cg_anomaly: { label: "CG anomaly", title: "Coingecko marks this KRW ticker is_anomaly: its price deviates from the global aggregate. Here that deviation is the thing being measured.", level: "info" },
@@ -75,7 +99,7 @@ function render(s: Snapshot) {
   app.append(el("section", { class: "basis" },
     card("Dollar basis A: FX", b.fx_krw_per_usd ? `${b.fx_krw_per_usd.toFixed(2)} KRW / USD` : "n/a", `${b.fx_source} · ${fmtTime(b.fx_as_of)}`),
     card("Dollar basis B: Upbit KRW-USDT", b.usdt_krw_upbit ? `${b.usdt_krw_upbit.toLocaleString()} KRW / USDT` : "n/a", `Coingecko exchanges/upbit/tickers · Bithumb ${b.usdt_krw_bithumb ?? "n/a"} KRW`),
-    card("Dollar premium in Korea", fmtPct(dollarPremium), "USDT on Upbit over FX. Every KRW market carries at least this."),
+    (() => { const c = card("Dollar premium in Korea", fmtPct(dollarPremium), "USDT on Upbit over FX. Every KRW market carries at least this."); const sp = hist ? spark(hist.points.map((p) => p.dollar_premium_pct), 120, 22, `dollar premium, last ${hist.points.length} snapshots`) : null; if (sp) c.append(el("div", { class: "s" }, sp, ` last ${hist!.points.length} snapshots`)); return c; })(),
     el("div", { class: "card note" }, "Reading the board: on the FX basis almost every Solana token in Korea shows this same premium, because the dollar itself is dear in KRW markets. On the Upbit USDT basis that dollar premium is removed and what is left is the token's own gap against its Solana onchain price. Flags tell you whether that gap is real and whether it is deliverable."),
   ));
 
@@ -145,12 +169,16 @@ function renderTable(s: Snapshot) {
     if (p) {
       const w = Math.min(60, Math.round((Math.abs(p.pct) / maxAbs) * 60));
       pcell.append(el("span", { class: "bar" + (p.pct < 0 ? " neg" : ""), style: `width:${w}px` }), el("span", { class: p.pct >= 0 ? "pos" : "neg" }, fmtPct(p.pct)), el("span", { class: "sub" }, `${p.exchange} vs ${vsText}`));
+      if (view.basis === "usdt_upbit" && view.vs === "onchain") {
+        const sp = spark(tokenSeries(t.coin_id), 84, 18, `Upbit vs onchain, USDT basis, last ${tokenSeries(t.coin_id).length} snapshots`);
+        if (sp) pcell.append(el("span", { class: "sub" }, sp));
+      }
     } else pcell.append("n/a");
     tr.append(pcell);
     tr.append(el("td", {}, fmtUsdCompact(t.onchain?.total_reserve_usd), el("span", { class: "sub" }, t.onchain ? `24h vol ${fmtUsdCompact(t.onchain.volume_24h_usd)}` : "")));
     tr.append(el("td", {}, fmtUsdCompact(t.quotes.reduce((a, q) => a + (q.volume_24h_usd_cg ?? 0), 0)), el("span", { class: "sub" }, "Coingecko converted")));
     const n10 = netAt(s, t, 10_000);
-    tr.append(el("td", {}, n10 === null ? el("span", { class: "sub" }, "no size quote") : el("span", { class: n10 >= 0 ? "pos" : "neg" }, fmtPct(n10)), el("span", { class: "sub" }, n10 === null ? "" : "paper, see detail")));
+    tr.append(el("td", {}, n10 === null ? el("span", { class: "sub" }, "no size quote") : el("span", { class: n10 >= 0 ? "pos" : "neg" }, fmtPct(n10)), el("span", { class: "sub" }, n10 === null ? "" : "paper, under assumptions")));
     tr.append(el("td", { class: "l" }, chips(t.flags)));
     tr.addEventListener("click", () => { view.selected = t.coin_id; renderTable(s); renderDetail(s, t); });
     tbody.append(tr);
@@ -320,6 +348,10 @@ async function boot() {
     const res = await fetch(`${import.meta.env.BASE_URL}data/latest.json`, { cache: "no-store" });
     if (!res.ok) throw new Error(`latest.json ${res.status}`);
     const snap = (await res.json()) as Snapshot;
+    try {
+      const hr = await fetch(`${import.meta.env.BASE_URL}data/history.json`, { cache: "no-store" });
+      if (hr.ok) hist = (await hr.json()) as History;
+    } catch { hist = null; }
     const pre = new URLSearchParams(location.search).get("token");
     if (pre && snap.tokens.some((t) => t.coin_id === pre || t.symbol.toLowerCase() === pre.toLowerCase())) {
       view.selected = (snap.tokens.find((t) => t.coin_id === pre) ?? snap.tokens.find((t) => t.symbol.toLowerCase() === pre.toLowerCase()))!.coin_id;
