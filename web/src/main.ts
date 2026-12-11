@@ -1,0 +1,215 @@
+// Kimchi Gap watchboard. Reads data/latest.json produced by the snapshot builder and renders:
+// basis strip (two dollars), filterable table, per-token detail, and the source list.
+import type { Snapshot, TokenRow, Premium, Flag, ExchangeId } from "../../src/types";
+import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, shortAddr } from "./format";
+
+type Basis = Premium["basis"];
+type Vs = Premium["vs"];
+interface View { basis: Basis; vs: Vs; exchange: ExchangeId | "any"; hideStable: boolean; liquidOnly: boolean; q: string; sortKey: string; sortDir: 1 | -1; selected: string | null }
+
+const view: View = { basis: "usdt_upbit", vs: "onchain", exchange: "any", hideStable: true, liquidOnly: true, q: "", sortKey: "premium", sortDir: -1, selected: null };
+
+const FLAG_TEXT: Record<Flag, { label: string; title: string; level: "info" | "warn" | "bad" }> = {
+  cg_anomaly: { label: "CG anomaly", title: "Coingecko marks this KRW ticker is_anomaly: its price deviates from the global aggregate. Here that deviation is the thing being measured.", level: "info" },
+  cg_stale: { label: "stale", title: "Coingecko marks this ticker is_stale: no recent trade update.", level: "warn" },
+  thin_liquidity: { label: "thin pool", title: "Total Solana onchain reserve under $100k. The onchain price is easy to move; do not read the premium as capturable.", level: "warn" },
+  no_onchain: { label: "no onchain price", title: "Coingecko lists a Solana address for this coin but no priced pool was found.", level: "warn" },
+  mismatch_suspect: { label: "mismatch?", title: "Premium beyond 30% on the FX basis. Usually a symbol collision or a dead bridged pool, not a real gap. Excluded from ranking.", level: "bad" },
+  upbit_warning: { label: "Upbit warning", title: "Upbit market_event.warning is on (investment warning designation).", level: "bad" },
+  upbit_caution: { label: "Upbit caution", title: "Upbit market_event.caution flags are on (price spike, volume spike, deposit surge, concentration or global price gap).", level: "warn" },
+  bithumb_deposit_off: { label: "Bithumb deposit off", title: "Bithumb reports deposits for this asset are suspended. A premium you cannot deliver into is not capturable.", level: "bad" },
+  bithumb_withdraw_off: { label: "Bithumb withdraw off", title: "Bithumb reports withdrawals for this asset are suspended.", level: "bad" },
+  stablecoin: { label: "stable", title: "Dollar or euro stablecoin. Its KRW premium is the dollar premium itself.", level: "info" },
+};
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string | null | undefined)[]): HTMLElementTagNameMap[K] => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === "class" ? (n.className = v) : n.setAttribute(k, v);
+  for (const c of children) if (c !== null && c !== undefined) n.append(c);
+  return n;
+};
+
+function premiumOf(t: TokenRow, exchange: ExchangeId | "any", basis: Basis, vs: Vs): { pct: number; exchange: ExchangeId } | null {
+  const cands = t.premiums.filter((p) => p.basis === basis && p.vs === vs && (exchange === "any" || p.exchange === exchange));
+  if (!cands.length) return null;
+  // With "any", prefer Upbit (deeper market), else the first.
+  const p = cands.find((c) => c.exchange === "upbit") ?? cands[0];
+  return { pct: p.pct, exchange: p.exchange };
+}
+
+function rowsFor(s: Snapshot): TokenRow[] {
+  let rows = s.tokens.slice();
+  if (view.hideStable) rows = rows.filter((t) => !t.flags.includes("stablecoin"));
+  if (view.liquidOnly) rows = rows.filter((t) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect"));
+  if (view.exchange !== "any") rows = rows.filter((t) => t.quotes.some((q) => q.exchange === view.exchange));
+  if (view.q) { const q = view.q.toLowerCase(); rows = rows.filter((t) => t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || t.coin_id.includes(q)); }
+  const key = (t: TokenRow): number => {
+    switch (view.sortKey) {
+      case "premium": return premiumOf(t, view.exchange, view.basis, view.vs)?.pct ?? -Infinity;
+      case "liquidity": return t.onchain?.total_reserve_usd ?? -Infinity;
+      case "volume": return t.quotes.reduce((a, q) => a + (q.volume_24h_usd_cg ?? 0), 0);
+      case "symbol": return 0;
+      default: return 0;
+    }
+  };
+  rows.sort((a, b) => view.sortKey === "symbol" ? a.symbol.localeCompare(b.symbol) * view.sortDir : (key(b) - key(a)) * -view.sortDir);
+  return rows;
+}
+
+function render(s: Snapshot) {
+  const app = document.getElementById("app")!;
+  app.replaceChildren();
+  const b = s.basis;
+  const gen = s.generated_at;
+
+  app.append(el("header", { class: "top" },
+    el("h1", {}, "Kimchi Gap"),
+    el("span", { class: "sub" }, "Korean premium of Solana tokens on Upbit and Bithumb against Solana DEX prices. Two dollars, every number sourced and timestamped."),
+    el("div", { class: "meta" }, `snapshot ${fmtTime(gen)} (${fmtTime(gen, "UTC")}) · ${fmtAge(ageSeconds(gen))}`, el("br"), `${s.counts.solana_tokens} tokens · ${s.counts.upbit_krw_markets} Upbit KRW markets · ${s.counts.bithumb_krw_markets} Bithumb KRW markets · ${s.counts.cg_anomaly} flagged is_anomaly by Coingecko`),
+  ));
+
+  const dollarPremium = b.usdt_premium_pct_upbit;
+  app.append(el("section", { class: "basis" },
+    card("Dollar basis A: FX", b.fx_krw_per_usd ? `${b.fx_krw_per_usd.toFixed(2)} KRW / USD` : "n/a", `${b.fx_source} · ${fmtTime(b.fx_as_of)}`),
+    card("Dollar basis B: Upbit KRW-USDT", b.usdt_krw_upbit ? `${b.usdt_krw_upbit.toLocaleString()} KRW / USDT` : "n/a", `Coingecko exchanges/upbit/tickers · Bithumb ${b.usdt_krw_bithumb ?? "n/a"} KRW`),
+    card("Dollar premium in Korea", fmtPct(dollarPremium), "USDT on Upbit over FX. Every KRW market carries at least this."),
+    el("div", { class: "card note" }, "Reading the board: on the FX basis almost every Solana token in Korea shows this same premium, because the dollar itself is dear in KRW markets. On the Upbit USDT basis that dollar premium is removed and what is left is the token's own gap against its Solana onchain price. Flags tell you whether that gap is real and whether it is deliverable."),
+  ));
+
+  const controls = el("div", { class: "controls" });
+  controls.append(seg("Basis", [["usdt_upbit", "Upbit USDT"], ["fx", "FX"]], view.basis, (v) => { view.basis = v as Basis; render(s); }));
+  controls.append(seg("Compare with", [["onchain", "Solana onchain"], ["global", "Coingecko global"]], view.vs, (v) => { view.vs = v as Vs; render(s); }));
+  controls.append(seg("Exchange", [["any", "Any"], ["upbit", "Upbit"], ["bithumb", "Bithumb"]], view.exchange, (v) => { view.exchange = v as ExchangeId | "any"; render(s); }));
+  controls.append(check("Hide stablecoins", view.hideStable, (v) => { view.hideStable = v; render(s); }));
+  controls.append(check("Liquid and consistent only (reserve ≥ $100k, no mismatch)", view.liquidOnly, (v) => { view.liquidOnly = v; render(s); }));
+  const search = el("input", { type: "search", placeholder: "symbol or name", value: view.q });
+  search.addEventListener("input", () => { view.q = search.value; renderTable(s); });
+  controls.append(el("label", {}, "Search ", search));
+  app.append(controls);
+
+  app.append(el("div", { id: "table" }));
+  app.append(el("section", { class: "detail", id: "detail" }));
+  renderTable(s);
+
+  const srcList = el("ul", {}, ...s.sources.map((x) => el("li", {}, el("span", { class: x.ok ? "ok" : "fail" }, x.ok ? "ok " : "FAIL "), `${x.name} · ${fmtTime(x.as_of)} · `, el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.url), x.note ? ` · ${x.note}` : "")));
+  app.append(el("footer", { class: "sources" },
+    el("div", {}, "Sources in this snapshot (each number on the board comes from one of these, at the time shown):"), srcList,
+    el("div", { class: "attribution" }, el("a", { href: s.attribution.url, target: "_blank", rel: "noopener" }, s.attribution.text), " · Onchain quotes: ", s.tokens.find((t) => t.onchain)?.onchain?.source === "coingecko-onchain" ? "Coingecko onchain endpoints" : "GeckoTerminal public API (keyless stand-in for the Coingecko onchain endpoints)", " · Read-only. Paper numbers. Nothing here is advice or an executable quote."),
+  ));
+}
+
+function card(k: string, v: string, s: string) { return el("div", { class: "card" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v), el("div", { class: "s" }, s)); }
+function seg(label: string, opts: [string, string][], cur: string, on: (v: string) => void) {
+  const w = el("div", { class: "seg" });
+  for (const [v, text] of opts) { const bt = el("button", { class: v === cur ? "on" : "" }, text); bt.addEventListener("click", () => on(v)); w.append(bt); }
+  return el("label", {}, `${label} `, w);
+}
+function check(label: string, cur: boolean, on: (v: boolean) => void) {
+  const c = el("input", { type: "checkbox" }); c.checked = cur; c.addEventListener("change", () => on(c.checked));
+  return el("label", {}, c, label);
+}
+
+function renderTable(s: Snapshot) {
+  const host = document.getElementById("table")!;
+  const rows = rowsFor(s);
+  const th = (key: string, text: string, left = false) => {
+    const h = el("th", { class: left ? "l" : "" }, text + (view.sortKey === key ? (view.sortDir === -1 ? " ▼" : " ▲") : ""));
+    h.addEventListener("click", () => { if (view.sortKey === key) view.sortDir = view.sortDir === -1 ? 1 : -1; else { view.sortKey = key; view.sortDir = -1; } renderTable(s); });
+    return h;
+  };
+  const basisText = view.basis === "fx" ? "FX" : "Upbit USDT";
+  const vsText = view.vs === "onchain" ? "Solana onchain" : "Coingecko global";
+  const table = el("table", { class: "board" },
+    el("thead", {}, el("tr", {}, th("symbol", "Token", true), el("th", {}, "Upbit KRW"), el("th", {}, "Bithumb KRW"), el("th", {}, vsText + " USD"), th("premium", `Premium (${basisText} basis)`), th("liquidity", "Solana reserve"), th("volume", "KRW volume 24h"), el("th", { class: "l" }, "Flags"))),
+  );
+  const tbody = el("tbody");
+  if (!rows.length) tbody.append(el("tr", {}, el("td", { class: "empty", colspan: "8" }, "No rows match the filters.")));
+  const maxAbs = Math.max(0.5, ...rows.map((t) => Math.abs(premiumOf(t, view.exchange, view.basis, view.vs)?.pct ?? 0)).filter((x) => isFinite(x) && x < 50));
+  for (const t of rows) {
+    const up = t.quotes.find((q) => q.exchange === "upbit");
+    const bt = t.quotes.find((q) => q.exchange === "bithumb");
+    const p = premiumOf(t, view.exchange, view.basis, view.vs);
+    const cmp = view.vs === "onchain" ? t.onchain?.price_usd ?? null : t.global_usd;
+    const tr = el("tr", { class: (t.flags.includes("mismatch_suspect") || t.flags.includes("thin_liquidity") ? "dim " : "") + (view.selected === t.coin_id ? "sel" : "") });
+    tr.append(el("td", { class: "l" }, el("span", { class: "sym" }, t.symbol), el("span", { class: "name" }, t.name), el("span", { class: "mint" }, shortAddr(t.mint, 6))));
+    tr.append(cellQuote(up), cellQuote(bt));
+    tr.append(el("td", {}, fmtUsd(cmp), el("span", { class: "sub" }, view.vs === "onchain" ? (t.onchain?.top_pool ? `${t.onchain.top_pool.dex} ${t.onchain.top_pool.name}` : "no pool") : "simple/price")));
+    const pcell = el("td", {});
+    if (p) {
+      const w = Math.min(60, Math.round((Math.abs(p.pct) / maxAbs) * 60));
+      pcell.append(el("span", { class: "bar" + (p.pct < 0 ? " neg" : ""), style: `width:${w}px` }), el("span", { class: p.pct >= 0 ? "pos" : "neg" }, fmtPct(p.pct)), el("span", { class: "sub" }, `${p.exchange} vs ${vsText}`));
+    } else pcell.append("n/a");
+    tr.append(pcell);
+    tr.append(el("td", {}, fmtUsdCompact(t.onchain?.total_reserve_usd), el("span", { class: "sub" }, t.onchain ? `24h vol ${fmtUsdCompact(t.onchain.volume_24h_usd)}` : "")));
+    tr.append(el("td", {}, fmtUsdCompact(t.quotes.reduce((a, q) => a + (q.volume_24h_usd_cg ?? 0), 0)), el("span", { class: "sub" }, "Coingecko converted")));
+    tr.append(el("td", { class: "l" }, chips(t.flags)));
+    tr.addEventListener("click", () => { view.selected = t.coin_id; renderTable(s); renderDetail(s, t); });
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  host.replaceChildren(table);
+  if (view.selected) { const t = s.tokens.find((x) => x.coin_id === view.selected); if (t) renderDetail(s, t); }
+}
+
+function cellQuote(q: TokenRow["quotes"][number] | undefined) {
+  if (!q) return el("td", {}, el("span", { class: "sub" }, "not listed"));
+  const age = ageSeconds(q.ticker_timestamp ?? q.last_fetch_at);
+  return el("td", {}, fmtKrw(q.last_krw), el("span", { class: "sub", title: `ticker time ${fmtTime(q.ticker_timestamp)} · fetched ${fmtTime(q.last_fetch_at)}` }, `${fmtAge(age)}${q.is_anomaly ? " · anomaly" : ""}${q.is_stale ? " · stale" : ""}`));
+}
+
+function chips(flags: Flag[]) {
+  const w = el("span", { class: "chips" });
+  for (const f of flags) { const m = FLAG_TEXT[f]; w.append(el("span", { class: `chip ${m.level === "info" ? "" : m.level}`, title: m.title }, m.label)); }
+  return w;
+}
+
+function renderDetail(s: Snapshot, t: TokenRow) {
+  const host = document.getElementById("detail")!;
+  const b = s.basis;
+  const kv = (rows: [string, string | Node][]) => el("table", { class: "kv" }, ...rows.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", {}, v))));
+  const quoteBlocks = t.quotes.map((q) => {
+    const usdFx = b.fx_krw_per_usd ? q.last_krw / b.fx_krw_per_usd : null;
+    const usdUsdt = b.usdt_krw_upbit ? q.last_krw / b.usdt_krw_upbit : null;
+    return el("div", { class: "card" }, el("div", { class: "k" }, `${q.exchange} ${q.pair}`), kv([
+      ["Last price", fmtKrw(q.last_krw)],
+      ["As USD on FX basis", `${fmtUsd(usdFx)} (÷ ${b.fx_krw_per_usd?.toFixed(2)})`],
+      ["As USD on Upbit USDT basis", `${fmtUsd(usdUsdt)} (÷ ${b.usdt_krw_upbit})`],
+      ["Coingecko's own USD conversion", fmtUsd(q.converted_usd_cg)],
+      ["24h volume", `${fmtKrw(q.volume_24h_krw)} · ${fmtUsdCompact(q.volume_24h_usd_cg)}`],
+      ["Ticker time", `${fmtTime(q.ticker_timestamp)} · fetched ${fmtTime(q.last_fetch_at)}`],
+      ["Coingecko flags", `is_anomaly ${q.is_anomaly} · is_stale ${q.is_stale} · trust ${q.trust_score ?? "n/a"}`],
+      ["Market page", q.trade_url ? el("a", { href: q.trade_url, target: "_blank", rel: "noopener" }, q.trade_url) : "n/a"],
+    ]));
+  });
+  const oc = t.onchain;
+  const onchainBlock = el("div", { class: "card" }, el("div", { class: "k" }, "Solana onchain"), kv([
+    ["Price", fmtUsd(oc?.price_usd)],
+    ["Total reserve (all pools)", fmtUsdCompact(oc?.total_reserve_usd)],
+    ["24h volume", fmtUsdCompact(oc?.volume_24h_usd)],
+    ["Top pool", oc?.top_pool ? `${oc.top_pool.dex} · ${oc.top_pool.name} · reserve ${fmtUsdCompact(oc.top_pool.reserve_usd)}` : "none"],
+    ["Pool address", oc?.top_pool ? el("a", { href: `https://solscan.io/account/${oc.top_pool.address}`, target: "_blank", rel: "noopener" }, shortAddr(oc.top_pool.address, 8)) : "n/a"],
+    ["Mint", el("a", { href: `https://solscan.io/token/${t.mint}`, target: "_blank", rel: "noopener" }, t.mint)],
+    ["Source", `${oc?.source ?? "n/a"} · ${fmtTime(oc?.as_of)}`],
+    ["Coingecko global (simple/price)", `${fmtUsd(t.global_usd)} · ${fmtKrw(t.global_krw)}`],
+  ]));
+  const premiumBlock = el("div", { class: "card" }, el("div", { class: "k" }, "Premiums (KRW price converted, over the comparison price)"), kv(t.premiums.map((p) => [`${p.exchange} vs ${p.vs} on ${p.basis === "fx" ? "FX" : "Upbit USDT"} basis`, el("span", { class: p.pct >= 0 ? "pos" : "neg" }, fmtPct(p.pct))] as [string, Node])));
+  host.replaceChildren(
+    el("h2", {}, `${t.symbol} · ${t.name} · `, el("a", { href: `https://www.coingecko.com/en/coins/${t.coin_id}`, target: "_blank", rel: "noopener" }, "Coingecko")),
+    el("div", { class: "grid" }, ...quoteBlocks, onchainBlock, premiumBlock),
+    el("div", { class: "card note", style: "margin-top:10px" }, "Capturability check (size impact via Jupiter quote, deposit and withdrawal state, transfer time assumptions) is the next panel; until it ships, treat every premium here as a paper number."),
+  );
+  host.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function boot() {
+  const app = document.getElementById("app")!;
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}data/latest.json`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`latest.json ${res.status}`);
+    const snap = (await res.json()) as Snapshot;
+    render(snap);
+  } catch (e) {
+    app.replaceChildren(el("div", { class: "empty" }, `Could not load data/latest.json (${String(e)}). Run "npm run snapshot" first.`));
+  }
+}
+boot();
