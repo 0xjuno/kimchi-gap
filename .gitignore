@@ -1,0 +1,12 @@
+node_modules/
+dist/
+web/dist/
+.env
+.env.*
+!.env.example
+*.log
+probe/out/
+.npm-cache/
+web/public/data/history/
+.DS_Store
+Thumbs.db

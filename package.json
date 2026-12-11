@@ -1,0 +1,28 @@
+{
+  "name": "kimchi-gap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Korean-premium watchboard for Solana tokens listed on Upbit and Bithumb, built on Coingecko API data. Two dollar bases side by side, every number with its source and timestamp.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "snapshot": "tsx src/snapshot.ts",
+    "snapshot:check": "tsx src/check-snapshot.ts",
+    "dev": "vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "preview": "vite preview --config web/vite.config.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "test": "tsx --test src/**/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.3"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.7"
+  }
+}
