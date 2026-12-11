@@ -37,6 +37,16 @@ jobs:
         run: npm run snapshot
       - name: Check the numbers
         run: npm run snapshot:check
+      - name: Cross-check against Upbit tickers (informational)
+        continue-on-error: true
+        run: npm run crosscheck
+      - name: Listing-day replay (informational, needs onchain history)
+        continue-on-error: true
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          COINGECKO_API_TIER: ${{ vars.COINGECKO_API_TIER || 'pro' }}
+          SNAPSHOT_DIR: web/public/data
+        run: npm run replay
       - name: Build site
         env:
           VITE_BASE: /${{ github.event.repository.name }}/

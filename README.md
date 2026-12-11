@@ -69,7 +69,9 @@ Everything in this repository was written from 11 December 2026 for this hackath
 
 ## Limits, honestly
 
-- Keyless Coingecko access is rate limited; a snapshot takes about two minutes. With the Analyst key it takes seconds.
+- Keyless Coingecko access is rate limited; a snapshot takes about five minutes (most of it Jupiter quotes at one call per second). With the Analyst key the Coingecko part takes seconds.
+- Keyless, the onchain OHLCV history reaches back only a few months, so the listing-day replay covers the most recent 2026 listings; with a key the earlier ones (IO, SOON, KMNO) are added.
+- The listing notice time is when Upbit announced the market, not when trading opened; KRW candles start when the market opened, so the premium series starts there.
 - Bithumb deposit and withdrawal state comes from Bithumb's public asset status endpoint. Upbit publishes market warnings and cautions on its public market list but wallet state needs an authenticated call, so an Upbit deposit halt shows only if it is also a market caution.
 - Multi-chain tokens whose Solana presence is a tiny bridged pool show as `thin_liquidity` or `mismatch_suspect`. The board hides them by default; the toggle shows them.
 - Nothing here executes anything. There is no order, swap or signature in the code.
