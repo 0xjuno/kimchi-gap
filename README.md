@@ -6,7 +6,7 @@ Built for the Long Tail hackathon (Coingecko API x Superteam), Trading & Financi
 
 ## The one idea
 
-Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` because they sit a few percent above the global price. That "anomaly" is the Korean premium, and most of it is the dollar: in the 2026-12-11 18:49 KST snapshot USDT traded at 1,354 KRW on Upbit against an FX rate of 1,325.5, a 2.15% dollar premium that every KRW market carries (the committed `latest.json` is whatever snapshot ran last, so its numbers differ). Convert KRW prices with the Upbit USDT rate instead of FX and the median Solana token premium drops to 0.01%. What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, symbol collision) or undeliverable (deposits off, market warning).
+Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` because they sit a few percent above the global price. That "anomaly" is the Korean premium, and most of it is the dollar: in the 2026-12-12 17:39 KST snapshot USDT traded at 1,353 KRW on Upbit against an FX rate of 1,325.31, a 2.09% dollar premium that every KRW market carries (the committed `latest.json` is whatever snapshot ran last, so its numbers differ). Convert KRW prices with the Upbit USDT rate instead of FX and the median Upbit premium of the 62 non-stablecoin Solana tokens drops from 2.0% to -0.09% (the 32 with deep pools: 1.96% to -0.13%). What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, symbol collision) or undeliverable (deposits off, market warning).
 
 ## What is on the board
 
