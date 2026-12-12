@@ -69,7 +69,7 @@ npm run dev                 # http://localhost:5173
 
 `history.json` is a rolling record (default 288 points, two days at ten-minute snapshots) of the two dollars, the dollar premium and each token's premium on the USDT basis; the board draws it as sparklines. In Actions the previous history is fetched from the live site before appending, because each deploy replaces the files.
 
-`npm run build` produces a static site in `web/dist`. The GitHub Actions workflow runs the snapshot every 10 minutes with the key in a repository secret, checks the numbers, and deploys to GitHub Pages. The key never enters the repository or the browser.
+`npm run build` produces a static site in `web/dist`. The GitHub Actions workflow runs the snapshot every 10 minutes with the key in a repository secret, checks the numbers, and deploys to GitHub Pages. The schedule and the deploy run only when the repository variable `LIVE_SITE` is `true`, so a fork does not start a ten-minute job by itself. The key never enters the repository or the browser.
 
 ## Screenshots
 
