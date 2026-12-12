@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generated_at": "2026-12-12T08:11:16.792Z",
+ "generated_at": "2026-12-12T08:39:18.913Z",
  "thresholds": {
   "premium_abs_pct": 1,
   "size_usd": 10000,
@@ -9,24 +9,72 @@
  "alerts": [
   {
    "kind": "premium",
-   "coin_id": "injective-protocol",
-   "symbol": "INJ",
+   "coin_id": "instadapp",
+   "symbol": "FLUID",
    "exchange": "upbit",
-   "value_pct": 1.8,
-   "as_of": "2026-12-12T08:11:16.792Z",
-   "text": "INJ trades above its Solana price on Upbit by 1.80% on the USDT basis (pool reserve $168,184)",
+   "value_pct": -1.55,
+   "as_of": "2026-12-12T08:39:18.913Z",
+   "text": "FLUID trades below its Solana price on Upbit by 1.55% on the USDT basis (pool reserve $202,746)",
    "flags": [
     "cg_anomaly"
    ]
   },
   {
    "kind": "premium",
-   "coin_id": "instadapp",
-   "symbol": "FLUID",
+   "coin_id": "injective-protocol",
+   "symbol": "INJ",
    "exchange": "upbit",
-   "value_pct": -1.41,
-   "as_of": "2026-12-12T08:11:16.792Z",
-   "text": "FLUID trades below its Solana price on Upbit by 1.41% on the USDT basis (pool reserve $202,524)",
+   "value_pct": 1.49,
+   "as_of": "2026-12-12T08:39:18.913Z",
+   "text": "INJ trades above its Solana price on Upbit by 1.49% on the USDT basis (pool reserve $168,277)",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "net",
+   "coin_id": "jupiter-exchange-solana",
+   "symbol": "JUP",
+   "exchange": "upbit",
+   "value_pct": 0.43,
+   "as_of": "2026-12-12T08:39:18.913Z",
+   "text": "JUP: a $10,000 buy on Solana sold on Upbit shows +0.43% on paper after 0.20% assumed costs",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "net",
+   "coin_id": "pump-fun",
+   "symbol": "PUMP",
+   "exchange": "upbit",
+   "value_pct": 0.32,
+   "as_of": "2026-12-12T08:39:18.913Z",
+   "text": "PUMP: a $10,000 buy on Solana sold on Upbit shows +0.32% on paper after 0.20% assumed costs",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "net",
+   "coin_id": "solana",
+   "symbol": "SOL",
+   "exchange": "upbit",
+   "value_pct": 0.1,
+   "as_of": "2026-12-12T08:39:18.913Z",
+   "text": "SOL: a $10,000 buy on Solana sold on Upbit shows +0.10% on paper after 0.20% assumed costs",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "net",
+   "coin_id": "collector-crypt",
+   "symbol": "CARDS",
+   "exchange": "upbit",
+   "value_pct": 0.03,
+   "as_of": "2026-12-12T08:39:18.913Z",
+   "text": "CARDS: a $10,000 buy on Solana sold on Upbit shows +0.03% on paper after 0.20% assumed costs",
    "flags": [
     "cg_anomaly"
    ]
