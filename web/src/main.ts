@@ -8,6 +8,8 @@ import { netEdgePct } from "../../src/premium";
 import { COSTS, ALERT } from "../../src/costs";
 import type { Alert } from "../../src/types";
 let alertsData: { generated_at: string; alerts: Alert[] } | null = null;
+// Attribution wording per the Coingecko attribution guide, fixed here so older snapshots render the same.
+const ATTR = { text: "Powered by Coingecko API", url: "https://www.coingecko.com/en/api/" };
 
 type Basis = Premium["basis"];
 type Vs = Premium["vs"];
@@ -99,7 +101,7 @@ function render(s: Snapshot) {
   app.append(el("header", { class: "top" },
     el("h1", {}, "Kimchi Gap"),
     el("span", { class: "sub" }, "Korean premium of Solana tokens on Upbit and Bithumb against Solana DEX prices. Two dollars, every number sourced and timestamped."),
-    el("div", { class: "meta" }, el("a", { href: s.attribution.url, target: "_blank", rel: "noopener" }, s.attribution.text), ` | snapshot ${fmtTime(gen)} (${fmtTime(gen, "UTC")}) | ${fmtAge(ageSeconds(gen))}`, el("br"), `${s.counts.solana_tokens} tokens | ${s.counts.upbit_krw_markets} Upbit KRW markets | ${s.counts.bithumb_krw_markets} Bithumb KRW markets | ${s.counts.cg_anomaly} flagged is_anomaly by Coingecko`),
+    el("div", { class: "meta" }, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), ` | snapshot ${fmtTime(gen)} (${fmtTime(gen, "UTC")}) | ${fmtAge(ageSeconds(gen))}`, el("br"), `${s.counts.solana_tokens} tokens | ${s.counts.upbit_krw_markets} Upbit KRW markets | ${s.counts.bithumb_krw_markets} Bithumb KRW markets | ${s.counts.cg_anomaly} flagged is_anomaly by Coingecko`),
   ));
 
   const dollarPremium = b.usdt_premium_pct_upbit;
@@ -118,7 +120,7 @@ function render(s: Snapshot) {
     el("div", { class: "hl" }, el("span", { class: "n" }, fmtPct(dollarPremium)), " dollar premium in Korea right now"),
     el("div", { class: "hl" }, el("span", { class: "n" }, String(beyond.length)), ` of ${liquid.length} liquid tokens beyond ±${ALERT.premium_abs_pct}% on the USDT basis`),
     el("div", { class: "hl" }, el("span", { class: "n" }, String(positive.length)), ` with a positive paper result at $${ALERT.size_usd.toLocaleString()} after ${COSTS.total_pct.toFixed(2)}% assumed costs`),
-    el("div", { class: "hl s" }, `snapshot ${fmtTime(gen)} | `, el("a", { href: s.attribution.url, target: "_blank", rel: "noopener" }, s.attribution.text)),
+    el("div", { class: "hl s" }, `snapshot ${fmtTime(gen)} | `, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text)),
   ));
   if (alertsData && alertsData.alerts.length) {
     const strip = el("section", { class: "alerts card" }, el("div", { class: "k" }, `Alerts (${alertsData.alerts.length}) | `, el("a", { href: `${import.meta.env.BASE_URL}data/alerts.xml` }, "RSS"), " | ", el("a", { href: `${import.meta.env.BASE_URL}data/alerts.json` }, "JSON"), " | paper numbers under stated assumptions, not advice"));
@@ -154,7 +156,7 @@ function render(s: Snapshot) {
   const srcList = el("ul", {}, ...s.sources.map((x) => el("li", {}, el("span", { class: x.ok ? "ok" : "fail" }, x.ok ? "ok " : "FAIL "), `${x.name} | ${fmtTime(x.as_of)} | `, el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.url), x.note ? ` | ${x.note}` : "")));
   app.append(el("footer", { class: "sources" },
     el("div", {}, "Sources in this snapshot (each number on the board comes from one of these, at the time shown):"), srcList,
-    el("div", { class: "attribution" }, el("a", { href: s.attribution.url, target: "_blank", rel: "noopener" }, s.attribution.text), " | ", s.tokens.find((t) => t.onchain)?.onchain?.source === "coingecko-onchain" ? "On-chain data from the Coingecko onchain endpoints" : el("span", {}, "On-chain data provided by ", el("a", { href: "https://www.geckoterminal.com", target: "_blank", rel: "noopener" }, "GeckoTerminal"), " (keyless stand-in for the Coingecko onchain endpoints)"), " | Read-only. Paper numbers. Nothing here is advice or an executable quote."),
+    el("div", { class: "attribution" }, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), " | ", s.tokens.find((t) => t.onchain)?.onchain?.source === "coingecko-onchain" ? "On-chain data from the Coingecko onchain endpoints" : el("span", {}, "On-chain data provided by ", el("a", { href: "https://www.geckoterminal.com", target: "_blank", rel: "noopener" }, "GeckoTerminal"), " (keyless stand-in for the Coingecko onchain endpoints)"), " | Read-only. Paper numbers. Nothing here is advice or an executable quote."),
   ));
 }
 
