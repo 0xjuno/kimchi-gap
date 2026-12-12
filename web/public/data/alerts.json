@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generated_at": "2026-12-12T07:40:05.612Z",
+ "generated_at": "2026-12-12T08:02:52.501Z",
  "thresholds": {
   "premium_abs_pct": 1,
   "size_usd": 10000,
@@ -8,25 +8,49 @@
  },
  "alerts": [
   {
-   "kind": "premium",
-   "coin_id": "injective-protocol",
-   "symbol": "INJ",
+   "kind": "net",
+   "coin_id": "doodles",
+   "symbol": "DOOD",
    "exchange": "upbit",
-   "value_pct": 2.1,
-   "as_of": "2026-12-12T07:40:05.612Z",
-   "text": "INJ trades above its Solana price on Upbit by 2.10% on the USDT basis (pool reserve $168,561)",
+   "value_pct": 2.87,
+   "as_of": "2026-12-12T08:02:52.501Z",
+   "text": "DOOD: a $10,000 buy on Solana sold on Upbit shows +2.87% on paper after 0.20% assumed costs",
    "flags": [
     "cg_anomaly"
    ]
   },
   {
    "kind": "premium",
-   "coin_id": "seeker",
-   "symbol": "SKR",
+   "coin_id": "injective-protocol",
+   "symbol": "INJ",
    "exchange": "upbit",
-   "value_pct": 1.81,
-   "as_of": "2026-12-12T07:40:05.612Z",
-   "text": "SKR trades above its Solana price on Upbit by 1.81% on the USDT basis (pool reserve $465,879)",
+   "value_pct": 1.87,
+   "as_of": "2026-12-12T08:02:52.501Z",
+   "text": "INJ trades above its Solana price on Upbit by 1.87% on the USDT basis (pool reserve $168,561)",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "premium",
+   "coin_id": "doodles",
+   "symbol": "DOOD",
+   "exchange": "upbit",
+   "value_pct": 1.54,
+   "as_of": "2026-12-12T08:02:52.501Z",
+   "text": "DOOD trades above its Solana price on Upbit by 1.54% on the USDT basis (pool reserve $448,314)",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "premium",
+   "coin_id": "bio-protocol",
+   "symbol": "BIO",
+   "exchange": "upbit",
+   "value_pct": -1.27,
+   "as_of": "2026-12-12T08:02:52.501Z",
+   "text": "BIO trades below its Solana price on Upbit by 1.27% on the USDT basis (pool reserve $190,227)",
    "flags": [
     "cg_anomaly"
    ]
@@ -37,7 +61,7 @@
    "symbol": "FLUID",
    "exchange": "upbit",
    "value_pct": -1.26,
-   "as_of": "2026-12-12T07:40:05.612Z",
+   "as_of": "2026-12-12T08:02:52.501Z",
    "text": "FLUID trades below its Solana price on Upbit by 1.26% on the USDT basis (pool reserve $202,617)",
    "flags": [
     "cg_anomaly"
@@ -45,24 +69,12 @@
   },
   {
    "kind": "net",
-   "coin_id": "jupiter-exchange-solana",
-   "symbol": "JUP",
+   "coin_id": "metaplex",
+   "symbol": "MPLX",
    "exchange": "upbit",
-   "value_pct": 0.68,
-   "as_of": "2026-12-12T07:40:05.612Z",
-   "text": "JUP: a $10,000 buy on Solana sold on Upbit shows +0.68% on paper after 0.20% assumed costs",
-   "flags": [
-    "cg_anomaly"
-   ]
-  },
-  {
-   "kind": "net",
-   "coin_id": "raydium",
-   "symbol": "RAY",
-   "exchange": "upbit",
-   "value_pct": 0.16,
-   "as_of": "2026-12-12T07:40:05.612Z",
-   "text": "RAY: a $10,000 buy on Solana sold on Upbit shows +0.16% on paper after 0.20% assumed costs",
+   "value_pct": 0.09,
+   "as_of": "2026-12-12T08:02:52.501Z",
+   "text": "MPLX: a $10,000 buy on Solana sold on Upbit shows +0.09% on paper after 0.20% assumed costs",
    "flags": [
     "cg_anomaly"
    ]
