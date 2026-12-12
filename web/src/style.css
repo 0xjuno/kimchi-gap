@@ -97,6 +97,16 @@ footer.sources a { overflow-wrap: anywhere; word-break: break-all; }
 .attribution img { height: 16px; vertical-align: middle; margin-right: 6px; }
 .empty { padding: 24px; text-align: center; color: var(--muted); }
 .only-hidden { display: none !important; }
+
+.headline { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; margin-bottom: 10px; }
+.headline .hl { font-size: 15px; }
+.headline .hl .n { font-family: var(--mono); font-size: 24px; font-weight: 700; margin-right: 6px; }
+.headline .hl.s { color: var(--muted); font-size: 12px; font-family: var(--mono); margin-left: auto; }
+.alerts { margin-bottom: 10px; border-color: var(--warn); }
+.alerts .k { color: var(--text); font-weight: 600; }
+.alerts ul { margin: 6px 0 0; padding-left: 18px; }
+.alerts li { cursor: pointer; margin: 2px 0; }
+.alerts li:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   #app { padding: 10px; }
   table.board { display: block; overflow-x: auto; }

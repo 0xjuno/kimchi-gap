@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "generated_at": "2026-12-12T05:32:40.311Z",
+ "thresholds": {
+  "premium_abs_pct": 1,
+  "size_usd": 10000,
+  "costs_pct": 0.2
+ },
+ "alerts": [
+  {
+   "kind": "premium",
+   "coin_id": "chip-2",
+   "symbol": "CHIP",
+   "exchange": "upbit",
+   "value_pct": 2.66,
+   "as_of": "2026-12-12T05:32:40.311Z",
+   "text": "CHIP trades above its Solana price on Upbit by 2.66% on the USDT basis (pool reserve $242,052)",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "premium",
+   "coin_id": "instadapp",
+   "symbol": "FLUID",
+   "exchange": "upbit",
+   "value_pct": -1.48,
+   "as_of": "2026-12-12T05:32:40.311Z",
+   "text": "FLUID trades below its Solana price on Upbit by 1.48% on the USDT basis (pool reserve $203,048)",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "premium",
+   "coin_id": "arcium",
+   "symbol": "ARX",
+   "exchange": "upbit",
+   "value_pct": -1.22,
+   "as_of": "2026-12-12T05:32:40.311Z",
+   "text": "ARX trades below its Solana price on Upbit by 1.22% on the USDT basis (pool reserve $349,155)",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "premium",
+   "coin_id": "cat-in-a-dogs-world",
+   "symbol": "MEW",
+   "exchange": "upbit",
+   "value_pct": 1.08,
+   "as_of": "2026-12-12T05:32:40.311Z",
+   "text": "MEW trades above its Solana price on Upbit by 1.08% on the USDT basis (pool reserve $5,286,790)",
+   "flags": [
+    "cg_anomaly"
+   ]
+  },
+  {
+   "kind": "net",
+   "coin_id": "official-trump",
+   "symbol": "TRUMP",
+   "exchange": "upbit",
+   "value_pct": 0.05,
+   "as_of": "2026-12-12T05:32:40.311Z",
+   "text": "TRUMP: a $10,000 buy on Solana sold on Upbit shows +0.05% on paper after 0.20% assumed costs",
+   "flags": [
+    "cg_anomaly"
+   ]
+  }
+ ]
+}

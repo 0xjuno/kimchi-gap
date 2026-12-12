@@ -119,6 +119,17 @@ export interface SourceNote {
   note?: string;
 }
 
+export interface Alert {
+  kind: "premium" | "net";
+  coin_id: string;
+  symbol: string;
+  exchange: ExchangeId;
+  value_pct: number;
+  as_of: string;
+  text: string;
+  flags: Flag[];
+}
+
 export interface HistoryPoint {
   t: string;
   fx: number | null;

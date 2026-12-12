@@ -5,6 +5,9 @@ import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, sho
 import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAULT_RPC, type Holding } from "./wallet";
 import { mountReplay } from "./replay";
 import { netEdgePct } from "../../src/premium";
+import { COSTS, ALERT } from "../../src/costs";
+import type { Alert } from "../../src/types";
+let alertsData: { generated_at: string; alerts: Alert[] } | null = null;
 
 type Basis = Premium["basis"];
 type Vs = Premium["vs"];
@@ -107,6 +110,28 @@ function render(s: Snapshot) {
     el("div", { class: "card note" }, "Reading the board: on the FX basis almost every Solana token in Korea shows this same premium, because the dollar itself is dear in KRW markets. On the Upbit USDT basis that dollar premium is removed and what is left is the token's own gap against its Solana onchain price. Flags tell you whether that gap is real and whether it is deliverable."),
   ));
 
+  // Headline: the three numbers that answer "is there anything to look at right now?"
+  const liquid = s.tokens.filter((t) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect") && !t.flags.includes("stablecoin"));
+  const beyond = liquid.filter((t) => Math.abs(premiumOf(t, "upbit", "usdt_upbit", "onchain")?.pct ?? 0) >= ALERT.premium_abs_pct);
+  const positive = liquid.filter((t) => (netAt(s, t, ALERT.size_usd) ?? -1) >= 0);
+  app.append(el("section", { class: "headline card" },
+    el("div", { class: "hl" }, el("span", { class: "n" }, fmtPct(dollarPremium)), " dollar premium in Korea right now"),
+    el("div", { class: "hl" }, el("span", { class: "n" }, String(beyond.length)), ` of ${liquid.length} liquid tokens beyond ±${ALERT.premium_abs_pct}% on the USDT basis`),
+    el("div", { class: "hl" }, el("span", { class: "n" }, String(positive.length)), ` with a positive paper result at $${ALERT.size_usd.toLocaleString()} after ${COSTS.total_pct.toFixed(2)}% assumed costs`),
+    el("div", { class: "hl s" }, `snapshot ${fmtTime(gen)} | `, el("a", { href: s.attribution.url, target: "_blank", rel: "noopener" }, s.attribution.text)),
+  ));
+  if (alertsData && alertsData.alerts.length) {
+    const strip = el("section", { class: "alerts card" }, el("div", { class: "k" }, `Alerts (${alertsData.alerts.length}) | `, el("a", { href: `${import.meta.env.BASE_URL}data/alerts.xml` }, "RSS"), " | ", el("a", { href: `${import.meta.env.BASE_URL}data/alerts.json` }, "JSON"), " | paper numbers under stated assumptions, not advice"));
+    const ul = el("ul");
+    for (const a of alertsData.alerts.slice(0, 8)) {
+      const li = el("li", {}, el("span", { class: a.value_pct >= 0 ? "pos" : "neg" }, fmtPct(a.value_pct)), ` ${a.text}`);
+      li.addEventListener("click", () => { const t = s.tokens.find((x) => x.coin_id === a.coin_id); if (t) { view.selected = t.coin_id; renderTable(s); renderDetail(s, t); } });
+      ul.append(li);
+    }
+    strip.append(ul);
+    app.append(strip);
+  }
+
   const controls = el("div", { class: "controls" });
   controls.append(seg("Basis", [["usdt_upbit", "Upbit USDT"], ["fx", "FX"]], view.basis, (v) => { view.basis = v as Basis; render(s); }));
   controls.append(seg("Compare with", [["onchain", "Solana onchain"], ["global", "Coingecko global"]], view.vs, (v) => { view.vs = v as Vs; render(s); }));
@@ -129,7 +154,7 @@ function render(s: Snapshot) {
   const srcList = el("ul", {}, ...s.sources.map((x) => el("li", {}, el("span", { class: x.ok ? "ok" : "fail" }, x.ok ? "ok " : "FAIL "), `${x.name} | ${fmtTime(x.as_of)} | `, el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.url), x.note ? ` | ${x.note}` : "")));
   app.append(el("footer", { class: "sources" },
     el("div", {}, "Sources in this snapshot (each number on the board comes from one of these, at the time shown):"), srcList,
-    el("div", { class: "attribution" }, el("a", { href: s.attribution.url, target: "_blank", rel: "noopener" }, s.attribution.text), " | Onchain quotes: ", s.tokens.find((t) => t.onchain)?.onchain?.source === "coingecko-onchain" ? "Coingecko onchain endpoints" : "GeckoTerminal public API (keyless stand-in for the Coingecko onchain endpoints)", " | Read-only. Paper numbers. Nothing here is advice or an executable quote."),
+    el("div", { class: "attribution" }, el("a", { href: s.attribution.url, target: "_blank", rel: "noopener" }, s.attribution.text), " | ", s.tokens.find((t) => t.onchain)?.onchain?.source === "coingecko-onchain" ? "On-chain data from the Coingecko onchain endpoints" : el("span", {}, "On-chain data provided by ", el("a", { href: "https://www.geckoterminal.com", target: "_blank", rel: "noopener" }, "GeckoTerminal"), " (keyless stand-in for the Coingecko onchain endpoints)"), " | Read-only. Paper numbers. Nothing here is advice or an executable quote."),
   ));
 }
 
@@ -232,6 +257,7 @@ function renderDetail(s: Snapshot, t: TokenRow) {
     ["Top pool", oc?.top_pool ? `${oc.top_pool.dex} | ${oc.top_pool.name} | reserve ${fmtUsdCompact(oc.top_pool.reserve_usd)}` : "none"],
     ["Pool address", oc?.top_pool ? el("a", { href: `https://solscan.io/account/${oc.top_pool.address}`, target: "_blank", rel: "noopener" }, shortAddr(oc.top_pool.address, 8)) : "n/a"],
     ["Mint", el("a", { href: `https://solscan.io/token/${t.mint}`, target: "_blank", rel: "noopener" }, t.mint)],
+    ["Swap on Jupiter (opens in your wallet; this board never signs)", el("a", { href: `https://jup.ag/swap/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v-${t.mint}`, target: "_blank", rel: "noopener" }, `jup.ag USDC to ${t.symbol}`)],
     ["Source", `${oc?.source ?? "n/a"} | ${fmtTime(oc?.as_of)}`],
     ["Coingecko global (simple/price)", `${fmtUsd(t.global_usd)} | ${fmtKrw(t.global_krw)}`],
   ]));
@@ -247,17 +273,7 @@ function renderDetail(s: Snapshot, t: TokenRow) {
 
 // Cost assumptions for the paper edge. They are assumptions, shown as such on screen with their
 // sources; change here if you disagree.
-const COSTS = {
-  cex_taker_pct: 0.05,
-  /** Two trades in Korea: token to KRW, then KRW to USDT to compare on the USDT basis. */
-  cex_trades: 2,
-  cex_fee_source: { text: "Upbit fee guide (KRW market 0.05% per trade)", url: "https://upbit.com/service_center/guide" },
-  krw_usdt_spread_pct: 0.10,
-  spread_note: "our assumption for crossing the Upbit KRW-USDT book once; measure the live spread before relying on it",
-  quote_source: { text: "Jupiter quote API (ExactIn, 50 bps slippage setting)", url: "https://dev.jup.ag/docs/swap-api/get-quote" },
-  transfer_note: "The Korean sell price is the last trade, not the bid. Solana transfer fee is negligible; exchange withdrawal fees, transfer time and price moves during transfer are not modeled. Korean exchanges apply travel-rule checks to deposits from external wallets, which can delay or refuse a transfer.",
-  get total_pct() { return this.cex_taker_pct * this.cex_trades + this.krw_usdt_spread_pct; },
-};
+// COSTS and ALERT thresholds live in src/costs.ts, shared with the snapshot builder (alerts).
 
 function impactBlock(s: Snapshot, t: TokenRow) {
   const b = s.basis;
@@ -285,7 +301,7 @@ function impactBlock(s: Snapshot, t: TokenRow) {
     el("div", { class: "s", style: "margin-top:6px" },
       `Assumptions (not measurements), total ${COSTS.total_pct.toFixed(2)}%: exchange taker fee ${COSTS.cex_taker_pct}% × ${COSTS.cex_trades} trades (token to KRW, KRW to USDT) per `, el("a", { href: COSTS.cex_fee_source.url, target: "_blank", rel: "noopener" }, COSTS.cex_fee_source.text),
       `; KRW/USDT spread ${COSTS.krw_usdt_spread_pct}%, ${COSTS.spread_note}; buy price per `, el("a", { href: COSTS.quote_source.url, target: "_blank", rel: "noopener" }, COSTS.quote_source.text),
-      `. ${COSTS.transfer_note} The reverse direction (buy in Korea, sell on Solana) needs a sell quote and is not shown. Edit COSTS in web/src/main.ts to use your own numbers.`),
+      `. ${COSTS.transfer_note} The reverse direction (buy in Korea, sell on Solana) needs a sell quote and is not shown. Execution is yours: the Jupiter link above opens a swap in your own wallet; this board never signs or sends. Edit COSTS in src/costs.ts to use your own numbers.`),
   );
 }
 const pctOf = (a: number, b: number) => (a / b - 1) * 100;
@@ -380,6 +396,10 @@ async function boot() {
       const hr = await fetch(`${import.meta.env.BASE_URL}data/history.json`, { cache: "no-store" });
       if (hr.ok) hist = (await hr.json()) as History;
     } catch { hist = null; }
+    try {
+      const ar = await fetch(`${import.meta.env.BASE_URL}data/alerts.json`, { cache: "no-store" });
+      if (ar.ok) alertsData = (await ar.json()) as { generated_at: string; alerts: Alert[] };
+    } catch { alertsData = null; }
     const params = new URLSearchParams(location.search);
     // Film and screenshot helpers: ?basis=fx|usdt picks the dollar basis before first paint,
     // ?only=board|detail|holdings|replay shows one section, ?all=1 drops the liquidity filter.

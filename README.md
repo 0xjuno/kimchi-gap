@@ -34,7 +34,7 @@ The product is the data. Every price on the board comes from Coingecko API; the 
 
 Keyless mode exists so a judge can run the snapshot without an account: the public host is used with a slow call gap, and the onchain quotes come from the GeckoTerminal public API (same data, same JSON shape). The source is recorded on every quote and shown in the footer. With a key (`COINGECKO_API_KEY`, `COINGECKO_API_TIER=demo|pro`) everything goes through Coingecko API.
 
-Attribution: "Data by Coingecko API" with a link is on every page, following the Coingecko attribution guide.
+Attribution follows the Coingecko attribution guide: "Powered by Coingecko API" with a link in the headline, next to the board and in the footer, and "On-chain data provided by GeckoTerminal" when the keyless stand-in is in use.
 
 ## How Solana is used
 
@@ -42,6 +42,15 @@ Attribution: "Data by Coingecko API" with a link is on every page, following the
 - Size impact: a Jupiter quote per token for $1k, $10k and $50k USDC buys (effective price, route, Jupiter's impact estimate) feeds the capturability panel. Quotes only; nothing is swapped.
 - Holdings: paste any Solana address or connect an injected wallet (public key only) and see which of your tokens have a KRW market and how they price in Korea. Balances come from the Jupiter balances endpoint with Solana JSON-RPC as fallback; SOL, SPL and Token-2022 balances are read.
 - Pool and mint links go to Solscan so each onchain number can be checked.
+
+## Alerts
+
+Every snapshot also writes `data/alerts.json` and an RSS feed `data/alerts.xml` with two kinds of alert for liquid tokens (pool reserve at least $100k, no mismatch, not a stablecoin):
+
+- premium: Upbit vs Solana onchain on the USDT basis beyond 1% either way;
+- paper result: a $10,000 buy on Solana sold on Upbit that stays positive after the assumed costs (two exchange trades at 0.05% plus a 0.10% KRW/USDT spread, see `src/costs.ts`).
+
+Subscribe to the feed on the live site to see gaps as they appear; each item links to the token's detail on the board. Paper numbers under stated assumptions, not advice. `npm run alerts` rebuilds both files from an existing `latest.json`.
 
 ## Run it
 

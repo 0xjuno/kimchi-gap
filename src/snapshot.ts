@@ -8,6 +8,7 @@ import { fetchOnchainQuotes } from "./onchain.js";
 import { fetchUpbitMarketEvents, fetchBithumbAssetStatus } from "./exchanges.js";
 import { sizeImpact } from "./jupiter.js";
 import { appendHistory } from "./history.js";
+import { writeAlerts } from "./alerts.js";
 import type { DollarBasis, ExchangeId, ExchangeQuote, Flag, Premium, SizeImpact, Snapshot, SourceNote, TokenRow } from "./types.js";
 
 const IMPACT_SIZES_USD = [1_000, 10_000, 50_000];
@@ -175,14 +176,15 @@ async function main() {
       cg_anomaly: tokens.filter((t) => t.flags.includes("cg_anomaly")).length,
     },
     sources,
-    attribution: { text: "Data by Coingecko API", url: "https://www.coingecko.com/en/api" },
+    attribution: { text: "Powered by Coingecko API", url: "https://www.coingecko.com/en/api/" },
   };
 
   mkdirSync(join(outDir, "history"), { recursive: true });
   writeFileSync(join(outDir, "latest.json"), JSON.stringify(snap, null, 1));
   writeFileSync(join(outDir, "history", `${snap.generated_at.replace(/[:.]/g, "-")}.json`), JSON.stringify(snap));
   const hist = await appendHistory(outDir, snap, { url: process.env.HISTORY_URL || undefined });
-  log(`wrote ${join(outDir, "latest.json")} tokens ${tokens.length}, coingecko calls ${cg.calls}, history points ${hist.points.length}`);
+  const alerts = writeAlerts(outDir, snap, process.env.SITE_URL ?? "https://0xjuno.github.io/kimchi-gap/");
+  log(`wrote ${join(outDir, "latest.json")} tokens ${tokens.length}, coingecko calls ${cg.calls}, history points ${hist.points.length}, alerts ${alerts.length}`);
   console.log(JSON.stringify({ generated_at: snap.generated_at, basis, counts: snap.counts, sources: sources.map((s) => `${s.ok ? "ok" : "FAIL"} ${s.name}`) }, null, 2));
 }
 
