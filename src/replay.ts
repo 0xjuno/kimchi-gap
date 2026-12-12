@@ -58,7 +58,15 @@ async function main() {
   const cg = createCoingecko();
   const log = (s: string) => console.error(`[replay] ${s}`);
 
-  const notices = await upbitListingNotices("2026-01-01T00:00:00+09:00");
+  let notices: Notice[];
+  try {
+    notices = await upbitListingNotices("2026-01-01T00:00:00+09:00");
+  } catch (e) {
+    // The Upbit announcements API refuses some datacenter IPs (403 from GitHub runners).
+    // The replay covers past listings, so the committed replay.json stays as it is.
+    log(`announcements unavailable (${(e as Error).message}); keeping the existing replay.json`);
+    return;
+  }
   const bySymbol = new Map<string, TokenRow>();
   for (const t of snap.tokens) for (const q of t.quotes) if (q.exchange === "upbit") bySymbol.set(q.base.toUpperCase(), t);
   // One notice per symbol: the earliest original listing notice. Follow-ups such as
