@@ -28,11 +28,15 @@ interface PoolsResponse { data?: JsonApiPool[] }
 let gtLast = 0;
 async function gtGet<T>(path: string): Promise<T> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const wait = 2100 - (Date.now() - gtLast);
+    const wait = 2600 - (Date.now() - gtLast); // public limit is 30 per minute; 2.1 s drew 429s, each costing a minute
     if (wait > 0) await sleep(wait);
     gtLast = Date.now();
     const res = await fetch(GT_PUBLIC + path, { headers: { Accept: "application/json;version=20230302", "User-Agent": "kimchi-gap/0.1" } });
-    if (res.status === 429 || res.status >= 500) { await sleep(res.status === 429 ? 61_000 : 5_000); continue; }
+    if (res.status === 429 || res.status >= 500) {
+      console.error(`geckoterminal ${res.status} ${path.slice(0, 60)} -> waiting ${res.status === 429 ? 61 : 5}s (attempt ${attempt + 1})`);
+      await sleep(res.status === 429 ? 61_000 : 5_000);
+      continue;
+    }
     if (!res.ok) throw new Error(`geckoterminal ${res.status} ${path}`);
     return (await res.json()) as T;
   }
