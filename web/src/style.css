@@ -19,7 +19,7 @@
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-#app { max-width: 1280px; margin: 0 auto; padding: 16px; }
+#app { max-width: 1480px; margin: 0 auto; padding: 16px; }
 
 header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 12px; }
 header.top h1 { font-size: 22px; margin: 0; letter-spacing: 0.2px; }

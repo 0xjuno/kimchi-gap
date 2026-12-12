@@ -206,7 +206,7 @@ function renderTable(s: Snapshot) {
       }
     } else pcell.append("n/a");
     tr.append(pcell);
-    tr.append(el("td", {}, fmtUsdCompact(t.onchain?.pool_reserve_usd), el("span", { class: "sub" }, t.onchain?.top_pool ? `pool vol ${fmtUsdCompact(t.onchain.top_pool.volume_24h_usd)} | all pools ${fmtUsdCompact(t.onchain.total_reserve_usd)}` : "")));
+    tr.append(el("td", {}, fmtUsdCompact(t.onchain?.pool_reserve_usd), el("span", { class: "sub", title: "Token-level reserve is the token endpoint's own figure, measured separately from the chosen pool's reserve: it can be lower than one pool, or inflated by fake pools." }, t.onchain?.top_pool ? `pool vol 24h ${fmtUsdCompact(t.onchain.top_pool.volume_24h_usd)} | token-level ${fmtUsdCompact(t.onchain.total_reserve_usd)}` : "")));
     tr.append(el("td", {}, fmtUsdCompact(t.quotes.reduce((a, q) => a + (q.volume_24h_usd_cg ?? 0), 0)), el("span", { class: "sub" }, "Coingecko converted")));
     const n10 = netAt(s, t, 10_000);
     tr.append(el("td", {}, n10 === null ? el("span", { class: "sub" }, "no size quote") : el("span", { class: n10 >= 0 ? "pos" : "neg" }, fmtPct(n10)), el("span", { class: "sub" }, n10 === null ? "" : "paper, under assumptions")));
@@ -254,7 +254,7 @@ function renderDetail(s: Snapshot, t: TokenRow) {
     ["Price", fmtUsd(oc?.price_usd)],
     ["Price source", oc ? (oc.price_source === "pool" ? "the chosen pool's price for this token" : "aggregate token price (no paired pool found)") : "n/a"],
     ["Chosen pool reserve", fmtUsdCompact(oc?.pool_reserve_usd)],
-    ["Reserve across all pools (as reported, can be inflated)", fmtUsdCompact(oc?.total_reserve_usd)],
+    ["Token-level reserve (reported; not comparable to the pool, can be inflated)", fmtUsdCompact(oc?.total_reserve_usd)],
     ["24h volume", fmtUsdCompact(oc?.volume_24h_usd)],
     ["Top pool", oc?.top_pool ? `${oc.top_pool.dex} | ${oc.top_pool.name} | reserve ${fmtUsdCompact(oc.top_pool.reserve_usd)}` : "none"],
     ["Pool address", oc?.top_pool ? el("a", { href: `https://solscan.io/account/${oc.top_pool.address}`, target: "_blank", rel: "noopener" }, shortAddr(oc.top_pool.address, 8)) : "n/a"],
