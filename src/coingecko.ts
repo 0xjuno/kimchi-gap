@@ -17,9 +17,10 @@ const HOSTS: Record<Tier, string> = {
   pro: "https://pro-api.coingecko.com/api/v3",
 };
 
-// Minimum gap between calls per tier. Public keyless is roughly 5 to 15 per minute.
+// Minimum gap between calls per tier. Public keyless is roughly 5 to 15 per minute and a 429 costs
+// a 65 second wait, so keyless pacing is slow on purpose (measured 2026-12-12: 2.6 s still drew 429s).
 // Demo is 30 per minute. Analyst (pro host) is 500 per minute.
-const MIN_GAP_MS: Record<Tier, number> = { keyless: 2600, demo: 2100, pro: 150 };
+const MIN_GAP_MS: Record<Tier, number> = { keyless: 6500, demo: 2100, pro: 150 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
