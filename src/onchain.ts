@@ -21,8 +21,8 @@ interface JsonApiPool {
   attributes: { address: string; name: string; reserve_in_usd?: string; volume_usd?: { h24?: string }; base_token_price_usd?: string | null; quote_token_price_usd?: string | null };
   relationships?: { dex?: { data?: { id: string } }; base_token?: { data?: { id: string } }; quote_token?: { data?: { id: string } } };
 }
-interface JsonApiToken { id: string; type: string; attributes: { address: string; symbol?: string; decimals?: number | null; price_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string | null } } }
-interface MultiTokenResponse { data?: JsonApiToken[] }
+interface JsonApiToken { id: string; type: string; attributes: { address: string; symbol?: string; decimals?: number | null; price_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string | null } }; relationships?: { top_pools?: { data?: { id: string }[] } } }
+interface MultiTokenResponse { data?: JsonApiToken[]; included?: JsonApiPool[] }
 interface PoolsResponse { data?: JsonApiPool[] }
 
 let gtLast = 0;
@@ -74,25 +74,43 @@ function choosePool(mint: string, pools: JsonApiPool[]): { pool: TopPool; price:
   };
 }
 
-/** Quotes for many Solana mints: aggregate token fields in chunks of 30, then one pools call per token. */
+/** A paired pool whose daily volume is under 1% of its reserve is not a market, it is a number. */
+function suspicious(p: TopPool): boolean {
+  const r = p.reserve_usd ?? 0, v = p.volume_24h_usd ?? 0;
+  return r > 0 && v < r / 100;
+}
+
+/**
+ * Quotes for many Solana mints. The multi endpoint (chunks of 30, top pools included, ranked by
+ * reserve) covers most tokens; only tokens without a sound paired pool there get the per-token
+ * pools call (ranked by volume), which keeps keyless runs inside the public rate limit.
+ */
 export async function fetchOnchainQuotes(cg: CoingeckoClient, mints: string[]): Promise<Map<string, OnchainQuote>> {
   const out = new Map<string, OnchainQuote>();
   const uniq = [...new Set(mints)];
   const source: OnchainQuote["source"] = cg.hasKey ? "coingecko-onchain" : "geckoterminal-public";
   const tokens = new Map<string, JsonApiToken>();
+  const included = new Map<string, JsonApiPool>();
   for (let i = 0; i < uniq.length; i += 30) {
     const chunk = uniq.slice(i, i + 30);
     const d = cg.hasKey
-      ? await cg.get<MultiTokenResponse>(`/onchain/networks/solana/tokens/multi/${chunk.join(",")}`)
-      : await gtGet<MultiTokenResponse>(`/networks/solana/tokens/multi/${chunk.join(",")}`);
+      ? await cg.get<MultiTokenResponse>(`/onchain/networks/solana/tokens/multi/${chunk.join(",")}`, { include: "top_pools" })
+      : await gtGet<MultiTokenResponse>(`/networks/solana/tokens/multi/${chunk.join(",")}?include=top_pools`);
     for (const t of d.data ?? []) tokens.set(t.attributes.address, t);
+    for (const p of d.included ?? []) if (p.type === "pool") included.set(p.id, p);
   }
+  let fallbacks = 0;
   for (const mint of uniq) {
     const t = tokens.get(mint);
     if (!t) continue;
     const a = t.attributes;
-    let chosen: ReturnType<typeof choosePool> = null;
-    try { chosen = choosePool(mint, await fetchPools(cg, mint)); } catch (e) { console.error(`[onchain] pools failed for ${mint}: ${String(e)}`); }
+    const own = (t.relationships?.top_pools?.data ?? []).map((r) => included.get(r.id)).filter((p): p is JsonApiPool => !!p);
+    let chosen = choosePool(mint, own);
+    const paired = chosen && (() => { const b = mintOf(own.find((p) => p.attributes.address === chosen!.pool.address)?.relationships?.base_token?.data?.id); const q = mintOf(own.find((p) => p.attributes.address === chosen!.pool.address)?.relationships?.quote_token?.data?.id); return ANCHORS.has(b === mint ? q : b); })();
+    if (!chosen || !paired || suspicious(chosen.pool)) {
+      fallbacks++;
+      try { chosen = choosePool(mint, await fetchPools(cg, mint)) ?? chosen; } catch (e) { console.error(`[onchain] pools failed for ${mint}: ${String(e)}`); }
+    }
     const tokenPrice = num(a.price_usd);
     out.set(mint, {
       decimals: a.decimals ?? null,
@@ -105,6 +123,7 @@ export async function fetchOnchainQuotes(cg: CoingeckoClient, mints: string[]): 
       source, as_of: new Date().toISOString(),
     });
   }
+  console.error(`[onchain] per-token pool lookups ${fallbacks} of ${uniq.length}`);
   return out;
 }
 
