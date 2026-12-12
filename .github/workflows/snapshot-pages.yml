@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   build:
+    # the 10-minute schedule runs only once the repository is public (public repos do not spend Actions minutes)
+    if: github.event_name != 'schedule' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,6 +59,8 @@ jobs:
 
   deploy:
     needs: build
+    # GitHub Pages needs a public repository on the free plan
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
