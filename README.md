@@ -64,7 +64,15 @@ npm run dev                 # http://localhost:5173
 
 ## Screenshots
 
-(added before submission)
+Captured from the built site with a headless browser, data from a live keyless snapshot.
+
+![Board: two dollar bases, premiums on the USDT basis, sparklines, flags](docs/screens/board.png)
+
+![Detail: both conversions with their divisors, the chosen pool, size quotes and the paper result after costs](docs/screens/detail.png)
+
+![Holdings: a pasted address, its tokens with a KRW market, priced in Korea](docs/screens/holdings.png)
+
+![Listing-day replay: premium on the USDT basis around a 2026 Upbit listing](docs/screens/replay.png)
 
 ## Built from 1 December
 
