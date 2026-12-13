@@ -16,7 +16,7 @@ const USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 const ANCHORS = new Set([USDC, USDT, WSOL]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface JsonApiPool {
+export interface JsonApiPool {
   id: string; type: string;
   attributes: { address: string; name: string; reserve_in_usd?: string; volume_usd?: { h24?: string }; base_token_price_usd?: string | null; quote_token_price_usd?: string | null };
   relationships?: { dex?: { data?: { id: string } }; base_token?: { data?: { id: string } }; quote_token?: { data?: { id: string } } };
@@ -58,7 +58,7 @@ async function fetchPools(cg: CoingeckoClient, mint: string): Promise<JsonApiPoo
 }
 
 /** Choose the reference pool and the token's price in it. */
-function choosePool(mint: string, pools: JsonApiPool[]): { pool: TopPool; price: number | null } | null {
+export function choosePool(mint: string, pools: JsonApiPool[]): { pool: TopPool; price: number | null } | null {
   const paired = pools.filter((p) => {
     const b = mintOf(p.relationships?.base_token?.data?.id), q = mintOf(p.relationships?.quote_token?.data?.id);
     const other = b === mint ? q : b;
@@ -75,7 +75,7 @@ function choosePool(mint: string, pools: JsonApiPool[]): { pool: TopPool; price:
 }
 
 /** A paired pool whose daily volume is under 1% of its reserve is not a market, it is a number. */
-function suspicious(p: TopPool): boolean {
+export function suspicious(p: TopPool): boolean {
   const r = p.reserve_usd ?? 0, v = p.volume_24h_usd ?? 0;
   return r > 0 && v < r / 100;
 }
