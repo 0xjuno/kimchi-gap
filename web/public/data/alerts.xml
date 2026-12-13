@@ -3,21 +3,28 @@
   <channel>
     <title>Kimchi Gap alerts</title>
     <link>https://0xjuno.github.io/kimchi-gap/</link>
-    <description>Korean premium of Solana tokens on the USDT basis beyond 1%, and positive paper results after costs at $10,000. Powered by Coingecko API.</description>
-    <lastBuildDate>Sat, 12 Dec 2026 10:06:32 GMT</lastBuildDate>
+    <description>Korean premium of Solana tokens on the USDT basis beyond 1%, and positive paper results at $10,000 with the Korean side walked through the live Upbit order books. Powered by Coingecko API.</description>
+    <lastBuildDate>Sun, 13 Dec 2026 03:19:04 GMT</lastBuildDate>
     <item>
-      <title>Premium FLUID -2.20%</title>
+      <title>Premium FLUID +2.36%</title>
       <link>https://0xjuno.github.io/kimchi-gap/?token=instadapp</link>
-      <guid isPermaLink="false">premium-instadapp-2026-12-12T10:06:32.696Z</guid>
-      <pubDate>Sat, 12 Dec 2026 10:06:32 GMT</pubDate>
-      <description>FLUID trades below its Solana price on Upbit by 2.20% on the USDT basis (pool reserve $202,297). Flags: cg_anomaly. Paper numbers under stated assumptions, not advice. Powered by Coingecko API.</description>
+      <guid isPermaLink="false">premium-instadapp-2026-12-13T03:19:04.004Z</guid>
+      <pubDate>Sun, 13 Dec 2026 03:19:04 GMT</pubDate>
+      <description>FLUID trades above its Solana price on Upbit by 2.36% on the USDT basis (pool reserve $195,729; native to ethereum, check Upbit's deposit network). Flags: cg_anomaly, native_elsewhere. Paper numbers under stated assumptions, not advice. Powered by Coingecko API.</description>
     </item>
     <item>
-      <title>Paper result CARDS +0.06%</title>
-      <link>https://0xjuno.github.io/kimchi-gap/?token=collector-crypt</link>
-      <guid isPermaLink="false">net-collector-crypt-2026-12-12T10:06:32.696Z</guid>
-      <pubDate>Sat, 12 Dec 2026 10:06:32 GMT</pubDate>
-      <description>CARDS: a $10,000 buy on Solana sold on Upbit shows +0.06% on paper after 0.20% assumed costs. Flags: cg_anomaly. Paper numbers under stated assumptions, not advice. Powered by Coingecko API.</description>
+      <title>Premium SKR -1.29%</title>
+      <link>https://0xjuno.github.io/kimchi-gap/?token=seeker</link>
+      <guid isPermaLink="false">premium-seeker-2026-12-13T03:19:04.004Z</guid>
+      <pubDate>Sun, 13 Dec 2026 03:19:04 GMT</pubDate>
+      <description>SKR trades below its Solana price on Upbit by 1.29% on the USDT basis (pool reserve $477,011). Flags: cg_anomaly. Paper numbers under stated assumptions, not advice. Powered by Coingecko API.</description>
+    </item>
+    <item>
+      <title>Premium INJ +1.21%</title>
+      <link>https://0xjuno.github.io/kimchi-gap/?token=injective-protocol</link>
+      <guid isPermaLink="false">premium-injective-protocol-2026-12-13T03:19:04.004Z</guid>
+      <pubDate>Sun, 13 Dec 2026 03:19:04 GMT</pubDate>
+      <description>INJ trades above its Solana price on Upbit by 1.21% on the USDT basis (pool reserve $166,733; native to ethereum, check Upbit's deposit network). Flags: cg_anomaly, native_elsewhere. Paper numbers under stated assumptions, not advice. Powered by Coingecko API.</description>
     </item>
   </channel>
 </rss>

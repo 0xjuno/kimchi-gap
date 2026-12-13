@@ -38,6 +38,11 @@ export async function mountReplay(host: HTMLElement, baseUrl: string) {
   const canvas = el("canvas");
   canvasWrap.append(canvas);
   const sources = el("div", { class: "s" });
+  const peakAt = (pts: { hours_from_notice: number; premium_usdt_basis_pct: number | null }[]) => {
+    let best: { h: number; v: number } | null = null;
+    for (const p of pts) if (p.premium_usdt_basis_pct !== null && (best === null || p.premium_usdt_basis_pct > best.v)) best = { h: p.hours_from_notice, v: p.premium_usdt_basis_pct };
+    return best ? `${best.h >= 0 ? "+" : ""}${best.h}h` : "n/a";
+  };
   const draw = () => {
     const s = data.series.find((x) => x.coin_id === select.value) ?? data.series[0];
     const pts = s.points;
@@ -45,7 +50,7 @@ export async function mountReplay(host: HTMLElement, baseUrl: string) {
     const prem = pts.map((p) => p.premium_usdt_basis_pct);
     const price = pts.map((p) => p.onchain_usd);
     summary.replaceChildren(
-      `${s.notice_title} | first premium ${fmtPct(s.summary.first_premium_pct)} | max ${fmtPct(s.summary.max_premium_pct)} | under 1% after ${s.summary.hours_to_under_1pct ?? "n/a"} h | at +72h ${fmtPct(s.summary.premium_at_72h_pct)} | pool ${s.pool.dex} ${s.pool.name}`,
+      `Upbit KRW listing of ${s.symbol} | first hour ${fmtPct(s.summary.first_premium_pct)} | peak ${fmtPct(s.summary.max_premium_pct)} at ${peakAt(pts)} | first hour within ±1%: ${s.summary.hours_to_under_1pct === null ? "n/a" : `+${s.summary.hours_to_under_1pct}h`} | at +72h ${fmtPct(s.summary.premium_at_72h_pct)} | pool ${s.pool.dex} ${s.pool.name}`,
     );
     sources.replaceChildren(`Sources: ${s.sources.join(" | ")} | premium = (Upbit KRW close ÷ Upbit KRW-USDT close) over the Solana pool hourly close, USD. Hours before the notice have no KRW price, so the premium starts at listing.`);
     chart?.destroy();

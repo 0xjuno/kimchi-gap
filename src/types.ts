@@ -1,4 +1,5 @@
 // Shared types between the snapshot builder (Node) and the web app (browser).
+import type { KoreaLeg } from "./book.js";
 
 export type ExchangeId = "upbit" | "bithumb";
 
@@ -28,6 +29,9 @@ export interface ExchangeQuote {
   volume_24h_krw: number | null;
   /** Coingecko's converted 24h volume in USD. */
   volume_24h_usd_cg: number | null;
+  /** Coingecko ticker depth: USD it takes to move the price 2% down (bids) and up (asks). */
+  depth_down_2pct_usd: number | null;
+  depth_up_2pct_usd: number | null;
   is_anomaly: boolean;
   is_stale: boolean;
   trust_score: string | null;
@@ -54,6 +58,8 @@ export interface SizeImpact {
   jupiter_price_impact_pct: number | null;
   route: string;
   as_of: string;
+  /** Selling these tokens into the Upbit KRW bids and buying USDT at the KRW-USDT asks, after taker fees. */
+  korea?: KoreaLeg | null;
 }
 
 export interface OnchainQuote {
@@ -93,7 +99,8 @@ export type Flag =
   | "bithumb_withdraw_off"
   | "upbit_status_unknown"
   | "bithumb_status_unknown"
-  | "stablecoin";
+  | "stablecoin"
+  | "native_elsewhere";
 
 export interface TokenRow {
   coin_id: string;
@@ -109,6 +116,10 @@ export interface TokenRow {
   /** Jupiter buy quotes at fixed USDC sizes; empty when the token is thin or unrouted. */
   impact: SizeImpact[];
   flags: Flag[];
+  /** Other chains Coingecko lists a contract for (coins/list platforms). */
+  other_chains: string[];
+  /** Native chain per Coingecko /coins/{id} asset_platform_id (null: the coin is a chain's own asset); undefined when not looked up. */
+  native_platform?: string | null;
 }
 
 export interface SourceNote {

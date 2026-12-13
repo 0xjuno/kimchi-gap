@@ -1,10 +1,10 @@
 {
  "version": 1,
- "generated_at": "2026-12-12T10:06:32.696Z",
+ "generated_at": "2026-12-13T03:19:04.004Z",
  "thresholds": {
   "premium_abs_pct": 1,
   "size_usd": 10000,
-  "costs_pct": 0.2
+  "costs_pct": 0.1
  },
  "alerts": [
   {
@@ -12,23 +12,37 @@
    "coin_id": "instadapp",
    "symbol": "FLUID",
    "exchange": "upbit",
-   "value_pct": -2.2,
-   "as_of": "2026-12-12T10:06:32.696Z",
-   "text": "FLUID trades below its Solana price on Upbit by 2.20% on the USDT basis (pool reserve $202,297)",
+   "value_pct": 2.36,
+   "as_of": "2026-12-13T03:19:04.004Z",
+   "text": "FLUID trades above its Solana price on Upbit by 2.36% on the USDT basis (pool reserve $195,729; native to ethereum, check Upbit's deposit network)",
+   "flags": [
+    "cg_anomaly",
+    "native_elsewhere"
+   ]
+  },
+  {
+   "kind": "premium",
+   "coin_id": "seeker",
+   "symbol": "SKR",
+   "exchange": "upbit",
+   "value_pct": -1.29,
+   "as_of": "2026-12-13T03:19:04.004Z",
+   "text": "SKR trades below its Solana price on Upbit by 1.29% on the USDT basis (pool reserve $477,011)",
    "flags": [
     "cg_anomaly"
    ]
   },
   {
-   "kind": "net",
-   "coin_id": "collector-crypt",
-   "symbol": "CARDS",
+   "kind": "premium",
+   "coin_id": "injective-protocol",
+   "symbol": "INJ",
    "exchange": "upbit",
-   "value_pct": 0.06,
-   "as_of": "2026-12-12T10:06:32.696Z",
-   "text": "CARDS: a $10,000 buy on Solana sold on Upbit shows +0.06% on paper after 0.20% assumed costs",
+   "value_pct": 1.21,
+   "as_of": "2026-12-13T03:19:04.004Z",
+   "text": "INJ trades above its Solana price on Upbit by 1.21% on the USDT basis (pool reserve $166,733; native to ethereum, check Upbit's deposit network)",
    "flags": [
-    "cg_anomaly"
+    "cg_anomaly",
+    "native_elsewhere"
    ]
   }
  ]

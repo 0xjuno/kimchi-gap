@@ -4,6 +4,7 @@
 // Usage: tsx src/check-snapshot.ts [path/to/latest.json]
 import { readFileSync } from "node:fs";
 import type { Snapshot } from "./types.js";
+import { COSTS } from "./costs.js";
 
 const path = process.argv[2] ?? "web/public/data/latest.json";
 const s = JSON.parse(readFileSync(path, "utf8")) as Snapshot;
@@ -20,6 +21,7 @@ if (s.basis.fx_krw_per_usd && s.basis.usdt_krw_upbit) {
 }
 
 let recomputed = 0;
+let koreaChecked = 0;
 for (const t of s.tokens) {
   if (!t.mint || t.mint.length < 32) problems.push(`${t.symbol}: bad mint ${t.mint}`);
   if (!t.quotes.length) problems.push(`${t.symbol}: no quotes`);
@@ -48,11 +50,21 @@ for (const t of s.tokens) {
   const big = t.premiums.some((p) => p.vs === "onchain" && p.basis === "fx" && Math.abs(p.pct) > 30);
   if (big !== t.flags.includes("mismatch_suspect")) problems.push(`${t.symbol}: mismatch flag inconsistent`);
   if (t.quotes.some((q) => q.is_anomaly) !== t.flags.includes("cg_anomaly")) problems.push(`${t.symbol}: cg_anomaly flag inconsistent`);
+  if (((t.other_chains?.length ?? 0) > 0 && t.native_platform !== "solana") !== t.flags.includes("native_elsewhere")) problems.push(`${t.symbol}: native_elsewhere flag inconsistent with other_chains and native_platform`);
+  for (const i of t.impact) {
+    const k = i.korea;
+    if (!k) continue;
+    // The Korean leg: net is USDT back over USDC in, and exists only when both books filled the size.
+    if (k.complete !== (k.net_pct !== null)) problems.push(`${t.symbol} $${i.size_usd}: net_pct present ${k.net_pct !== null} but complete ${k.complete}`);
+    if (k.net_pct !== null && Math.abs((k.usdt_received / i.size_usd - 1) * 100 - k.net_pct) > 0.011) problems.push(`${t.symbol} $${i.size_usd}: net_pct ${k.net_pct} is not usdt_received over size`);
+    if (k.sell_avg_krw && k.complete && Math.abs(k.krw_received / (1 - COSTS.cex_taker_pct / 100) - i.out_tokens * k.sell_avg_krw) > 1e-6 * k.krw_received) problems.push(`${t.symbol} $${i.size_usd}: KRW received is not tokens × average bid less the fee`);
+    koreaChecked++;
+  }
 }
 const counts = { tokens: s.tokens.length, with_onchain: s.tokens.filter((t) => !t.flags.includes("no_onchain")).length, cg_anomaly: s.tokens.filter((t) => t.flags.includes("cg_anomaly")).length };
 if (counts.tokens !== s.counts.solana_tokens || counts.with_onchain !== s.counts.with_onchain || counts.cg_anomaly !== s.counts.cg_anomaly) problems.push(`counts mismatch ${JSON.stringify(counts)} vs ${JSON.stringify(s.counts)}`);
 for (const src of s.sources) if (!src.ok) console.error(`note: source not ok: ${src.name} ${src.note ?? ""}`);
 
-console.log(`${path}: tokens ${s.tokens.length}, premiums recomputed ${recomputed}, problems ${problems.length}`);
+console.log(`${path}: tokens ${s.tokens.length}, premiums recomputed ${recomputed}, Korean legs checked ${koreaChecked}, problems ${problems.length}`);
 for (const p of problems) console.log(`  - ${p}`);
 process.exit(problems.length ? 1 : 0);

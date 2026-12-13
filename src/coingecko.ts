@@ -74,6 +74,7 @@ export interface RawTicker {
   base: string; target: string; last: number; volume: number;
   converted_last?: { usd?: number; krw?: number }; converted_volume?: { usd?: number };
   trust_score?: string | null; is_anomaly?: boolean; is_stale?: boolean;
+  cost_to_move_up_usd?: number | null; cost_to_move_down_usd?: number | null;
   timestamp?: string | null; last_fetch_at?: string | null; trade_url?: string | null; coin_id?: string; target_coin_id?: string;
 }
 
@@ -81,7 +82,7 @@ export interface RawTicker {
 export async function exchangeKrwTickers(cg: CoingeckoClient, exchangeId: string): Promise<RawTicker[]> {
   const out: RawTicker[] = [];
   for (let page = 1; page <= 15; page++) {
-    const d = await cg.get<{ tickers?: RawTicker[] }>(`/exchanges/${exchangeId}/tickers`, { page, include_exchange_logo: false, depth: false });
+    const d = await cg.get<{ tickers?: RawTicker[] }>(`/exchanges/${exchangeId}/tickers`, { page, include_exchange_logo: false, depth: true });
     const t = d.tickers ?? [];
     out.push(...t);
     if (t.length < 100) break;

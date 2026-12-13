@@ -9,8 +9,9 @@ import { pct, round } from "./premium.js";
 
 const TOLERANCE_PCT = 5;
 const args = process.argv.slice(2);
-const path = args.find((a) => !a.startsWith("--")) ?? "web/public/data/latest.json";
-const n = Number(args[args.indexOf("--n") + 1] || 12);
+const nIdx = args.indexOf("--n");
+const path = args.find((a, i) => !a.startsWith("--") && i !== nIdx + 1) ?? "web/public/data/latest.json";
+const n = nIdx >= 0 ? Number(args[nIdx + 1]) || 12 : 12;
 const s = JSON.parse(readFileSync(path, "utf8")) as Snapshot;
 
 const rows = s.tokens.filter((t) => t.quotes.some((q) => q.exchange === "upbit")).slice(0, n);

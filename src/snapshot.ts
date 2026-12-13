@@ -7,6 +7,9 @@ import { createCoingecko, coinsListWithPlatforms, exchangeKrwTickers, simplePric
 import { fetchOnchainQuotes } from "./onchain.js";
 import { fetchUpbitMarketEvents, fetchBithumbAssetStatus } from "./exchanges.js";
 import { sizeImpact } from "./jupiter.js";
+import { koreaLeg, upbitBooks } from "./book.js";
+import { nativePlatforms, NATIVE_CACHE } from "./platforms.js";
+import { COSTS } from "./costs.js";
 import { appendHistory } from "./history.js";
 import { writeAlerts } from "./alerts.js";
 import type { DollarBasis, ExchangeId, ExchangeQuote, Flag, Premium, SizeImpact, Snapshot, SourceNote, TokenRow } from "./types.js";
@@ -34,6 +37,7 @@ function toQuote(t: RawTicker, exchange: ExchangeId): ExchangeQuote {
     exchange, base: t.base, pair: `${t.base}/${t.target}`, last_krw: t.last,
     converted_usd_cg: t.converted_last?.usd ?? null,
     volume_24h_base: t.volume ?? null, volume_24h_krw: t.volume !== undefined && t.volume !== null ? t.volume * t.last : null, volume_24h_usd_cg: t.converted_volume?.usd ?? null,
+    depth_down_2pct_usd: t.cost_to_move_down_usd ?? null, depth_up_2pct_usd: t.cost_to_move_up_usd ?? null,
     is_anomaly: !!t.is_anomaly, is_stale: !!t.is_stale, trust_score: t.trust_score ?? null,
     ticker_timestamp: t.timestamp ?? null, last_fetch_at: t.last_fetch_at ?? null, trade_url: t.trade_url ?? null,
   };
@@ -99,6 +103,9 @@ async function main() {
   for (const t of bithumb) if (t.coin_id && mintOf.has(t.coin_id)) quotes.set(t.coin_id, [...(quotes.get(t.coin_id) ?? []), toQuote(t, "bithumb")]);
   const ids = [...quotes.keys()];
   log(`Solana tokens with a KRW market: ${ids.length}`);
+  const otherChainsOf = (id: string) => (id === "solana" ? [] : Object.entries(byId.get(id)?.platforms ?? {}).filter(([k, v]) => k && k !== "solana" && v).map(([k]) => k));
+  const natives = await nativePlatforms(cg, ids.filter((id) => otherChainsOf(id).length > 0), NATIVE_CACHE, log);
+  sources.push({ name: "Coingecko coins/{id} asset_platform_id (native chain, cached in cache/native_platforms.json)", url: `${cg.baseUrl}/coins/{id}`, as_of: new Date().toISOString(), ok: true });
 
   // 5) global price, onchain price, exchange risk signals
   const global = await simplePrice(cg, ids, ["usd", "krw"]);
@@ -151,20 +158,40 @@ async function main() {
     if (!oc || oc.price_usd === null) flags.add("no_onchain");
     else if ((oc.pool_reserve_usd ?? 0) < THIN_LIQUIDITY_USD) flags.add("thin_liquidity");
     if (premiums.some((p) => p.vs === "onchain" && p.basis === "fx" && Math.abs(p.pct) > MISMATCH_PCT)) flags.add("mismatch_suspect");
+    // A coin also issued on other chains whose native chain is not Solana: Upbit most likely credits
+    // deposits on the native chain, so a Solana-side buy may not be deliverable.
+    const otherChains = otherChainsOf(id);
+    const native = natives.get(id);
+    if (otherChains.length && native !== "solana") flags.add("native_elsewhere");
     if (STABLE_IDS.has(id) || (g?.usd && Math.abs(g.usd - 1) < 0.03 && /usd|eur|dai/i.test(c?.symbol ?? ""))) flags.add("stablecoin");
     // Size impact only where it means something: priced, not thin, decimals known, not a stablecoin.
     let impact: SizeImpact[] = [];
     if (oc?.price_usd && oc.decimals !== null && !flags.has("thin_liquidity") && !flags.has("mismatch_suspect") && !flags.has("stablecoin")) {
       try {
-        const qs2 = await sizeImpact(mint, oc.decimals, IMPACT_SIZES_USD);
-        impact = qs2.map((q) => ({ ...q, vs_onchain_pct: round(pct(q.effective_price_usd, oc.price_usd!)) }));
+        const up = qs.find((x) => x.exchange === "upbit");
+        const market = up ? `KRW-${up.base.toUpperCase()}` : null;
+        // One size at a time: the Jupiter quote, then the Upbit books right after it, so the two are seconds apart.
+        for (const size of IMPACT_SIZES_USD) {
+          const [q] = await sizeImpact(mint, oc.decimals, [size]);
+          if (!q) continue;
+          const row: SizeImpact = { ...q, vs_onchain_pct: round(pct(q.effective_price_usd, oc.price_usd!)) };
+          if (market) {
+            try {
+              const books = await upbitBooks([market, "KRW-USDT"]);
+              const tb = books.get(market), ub = books.get("KRW-USDT");
+              if (tb && ub) row.korea = koreaLeg(q.size_usd, q.out_tokens, tb, ub, COSTS.cex_taker_pct, q.as_of);
+            } catch (e) { log(`upbit orderbook failed for ${id}: ${String(e)}`); }
+          }
+          impact.push(row);
+        }
       } catch (e) { log(`jupiter failed for ${id}: ${String(e)}`); }
     }
     tokens.push({
       coin_id: id, symbol: (c?.symbol ?? qs[0].base).toUpperCase(), name: c?.name ?? qs[0].base, mint,
-      quotes: qs, global_usd: g?.usd ?? null, global_krw: g?.krw ?? null, onchain: oc, premiums, impact, flags: [...flags],
+      quotes: qs, global_usd: g?.usd ?? null, global_krw: g?.krw ?? null, onchain: oc, premiums, impact, flags: [...flags], other_chains: otherChains, native_platform: natives.get(id),
     });
   }
+  sources.push({ name: "Upbit orderbook (KRW bids for the token, KRW-USDT asks; fetched right after each Jupiter quote)", url: "https://api.upbit.com/v1/orderbook", as_of: new Date().toISOString(), ok: tokens.some((t) => t.impact.some((i) => i.korea)) });
   sources.push({ name: "Jupiter lite quote API (buy quotes at $1k, $10k, $50k USDC; quotes only)", url: "https://lite-api.jup.ag/swap/v1/quote", as_of: new Date().toISOString(), ok: tokens.some((t) => t.impact.length > 0) });
   tokens.sort((a, b) => (b.onchain?.pool_reserve_usd ?? 0) - (a.onchain?.pool_reserve_usd ?? 0));
 

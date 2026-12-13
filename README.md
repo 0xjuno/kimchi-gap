@@ -1,83 +1,137 @@
 # Kimchi Gap
 
-Korean premium of Solana tokens, measured properly. Every Solana token with a KRW market on Upbit or Bithumb, its KRW price converted on two different dollars, compared with its Solana onchain price, with the source and timestamp of every number on screen and a flag for every reason the gap might not be real or not deliverable.
+Live board: [LIVE_URL] | Demo video (3 min): [VIDEO_URL] | Alerts feed: [LIVE_URL]data/alerts.xml
+
+Korean premium of Solana tokens, measured properly. Every Solana token with a KRW market on Upbit or Bithumb, its KRW price converted on two different dollars, compared with its Solana onchain price, with the source and timestamp of every number on screen and a flag for every reason the gap might not be real or not deliverable. A paper result shows what a sized trade would return, with both Korean legs priced from the live Upbit order books.
 
 Built for the Long Tail hackathon (Coingecko API x Superteam), Trading & Financial Markets track. Read-only. Paper numbers. Not advice.
 
+Who it is for: anyone holding or trading Solana tokens that also trade in Korea, to see whether the Korean price is really different and whether that difference survives size, fees and delivery. Trading on Upbit and Bithumb KRW markets needs a Korean-resident account; the board itself is open to everyone.
+
 ## The one idea
 
-Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` because they sit a few percent above the global price. That "anomaly" is the Korean premium, and most of it is the dollar: in the 2026-12-12 17:39 KST snapshot USDT traded at 1,353 KRW on Upbit against an FX rate of 1,325.31, a 2.09% dollar premium that every KRW market carries (the committed `latest.json` is whatever snapshot ran last, so its numbers differ). Convert KRW prices with the Upbit USDT rate instead of FX and the median Upbit premium of the 62 non-stablecoin Solana tokens drops from 2.0% to -0.09% (the 32 with deep pools: 1.96% to -0.13%). What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, symbol collision) or undeliverable (deposits off, market warning).
+Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` because they sit a few percent above the global price. That "anomaly" is the Korean premium, and most of it is the dollar. In the committed snapshot (2026-12-13 12:19 KST) USDT traded at 1,351 KRW on Upbit against an FX rate of 1,325.31, a 1.94% dollar premium. Convert KRW prices with the Upbit USDT rate instead of FX and the median Upbit premium over the Solana onchain price, across 62 non-stablecoin tokens, goes from 1.96% to 0.02% (the 31 of them on Upbit with a chosen pool of at least $100k: 2.00% to 0.06%). What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, symbol collision), undeliverable (deposits off, native to another chain) or too small to trade (order book depth).
+
+And at size the tails mostly close. In the same snapshot a $10,000 paper trade (buy on Solana via Jupiter, sell into the Upbit bids, buy USDT at the asks, after fees) counted for 23 of those 31, none came out positive, and the median was -1.51%. The other 8 are native to another chain, so Upbit most likely credits their deposits there rather than on Solana. The board shows when that changes.
+
+Every number in these paragraphs comes from `npm run summary` on the committed `web/public/data/latest.json`.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph CG[Coingecko API]
+    L[coins/list platforms] --> J
+    T[exchanges/upbit and bithumb tickers<br/>is_anomaly, depth, KRW-USDT] --> J
+    X[exchange_rates] --> J
+    S[simple/price] --> J
+    O[onchain tokens and pools<br/>GeckoTerminal when keyless] --> J
+  end
+  J[snapshot builder<br/>src/snapshot.ts] --> Q[Jupiter quotes<br/>$1k, $10k, $50k buys]
+  Q --> B[Upbit order books<br/>token bids, USDT asks]
+  B --> D[(latest.json, history.json<br/>alerts.json, alerts.xml)]
+  J --> D
+  D --> C[snapshot:check<br/>recomputes every premium and Korean leg]
+  D --> W[static board<br/>GitHub Pages]
+```
+
+GitHub Actions runs the builder every 10 minutes, runs the checker, and deploys the static board. The browser only reads JSON files; no key reaches it.
 
 ## What is on the board
 
-- Dollar basis A: FX, KRW per USD from Coingecko `/exchange_rates` (krw / usd).
+- Dollar basis A: FX, KRW per USD from Coingecko `/exchange_rates` (krw / usd). On weekends this is the last close.
 - Dollar basis B: Upbit KRW-USDT last price from Coingecko `/exchanges/upbit/tickers`.
-- Dollar premium: B over A. The number every KRW market carries.
-- Per token: Upbit KRW, Bithumb KRW (with ticker time and Coingecko `is_anomaly` and `is_stale`), Solana onchain price and top pool, Coingecko global price, premium on either basis against either comparison, Solana reserve and 24h volume, risk flags.
-- Flags: `cg_anomaly`, `cg_stale`, `thin_liquidity` (reserve under $100k), `no_onchain`, `mismatch_suspect` (beyond 30% on FX basis, usually a symbol collision or a dead bridged pool), `upbit_warning`, `upbit_caution`, `bithumb_deposit_off`, `bithumb_withdraw_off`, `stablecoin`.
-- Detail panel per token: both conversions written out with the divisor, Coingecko's own USD conversion for comparison, ticker and fetch times, pool and mint links, every premium variant.
+- Dollar premium: B over A, the part of the Korean premium that is the dollar itself.
+- Per token: Upbit KRW, Bithumb KRW (with ticker time and Coingecko `is_anomaly` and `is_stale`), Solana onchain price and chosen pool, Coingecko global price, premium on either basis against either comparison, pool reserve and 24h volume, paper result at $10k, risk flags.
+- Flags: `cg_anomaly`, `cg_stale`, `thin_liquidity` (chosen pool under $100k), `no_onchain`, `mismatch_suspect` (beyond 30% on FX basis, usually a symbol collision or a dead bridged pool), `native_elsewhere` (the coin is also issued on other chains and its native chain, per Coingecko `asset_platform_id`, is not Solana, so Upbit most likely credits deposits there), `upbit_warning`, `upbit_caution`, `bithumb_deposit_off`, `bithumb_withdraw_off`, `stablecoin`.
+- Detail panel per token: both conversions written out with the divisor, Coingecko's own USD conversion, Coingecko's depth to move the price 2%, ticker and fetch times, pool and mint links, every premium variant, and the sized paper result.
 - Footer: every source used in the snapshot with its URL, time and ok status.
+
+## The paper result
+
+For each token with a pool of at least $100k, the builder asks Jupiter for $1k, $10k and $50k USDC buys. Seconds later it reads the Upbit order books and walks them:
+
+1. Sell exactly the tokens Jupiter returned into the KRW bids of the token's Upbit market.
+2. Buy USDT with that KRW at the Upbit KRW-USDT asks.
+3. Compare USDT back with USDC in, after the 0.05% taker fee on both Upbit trades.
+
+The only assumption is the fee. The spread and depth on both Korean legs are measured from the books, and the buy side is measured by Jupiter. A result counts only when:
+
+- both books cover the full size;
+- the quote and the book are under 120 seconds apart;
+- the coin is not native to another chain.
+
+When a result doesn't count, the board says why. Not modeled: withdrawal fees, the time a transfer takes and the price move meanwhile, and travel-rule checks on deposits.
 
 ## How Coingecko API is used
 
-The product is the data. Every price on the board comes from Coingecko API; the snapshot builder (`src/snapshot.ts`) calls:
+The snapshot builder (`src/snapshot.ts`) calls:
 
 | Endpoint | Used for |
 |---|---|
-| `/coins/list?include_platform=true` | the Solana mint address of every listed coin; this is how a KRW ticker is joined to an onchain token without symbol collisions |
-| `/exchanges/upbit/tickers`, `/exchanges/bithumb/tickers` | KRW prices, 24h volume, `is_anomaly`, `is_stale`, trust score, ticker timestamps, plus the KRW-USDT price that is dollar basis B |
+| `/coins/list?include_platform=true` | the Solana mint address of every listed coin, so a KRW ticker is joined to an onchain token by address, not symbol; the other platforms mark coins that live on several chains |
+| `/coins/{id}` (`asset_platform_id`) | the native chain of those coins, for the `native_elsewhere` flag; cached in `cache/native_platforms.json` because it almost never changes |
+| `/exchanges/upbit/tickers`, `/exchanges/bithumb/tickers` with `depth=true` | KRW prices, 24h volume, `is_anomaly`, `is_stale`, trust score, ticker timestamps, the cost to move the price 2% either way, and the KRW-USDT price that is dollar basis B |
 | `/exchange_rates` | dollar basis A (KRW per USD) |
 | `/simple/price` | the global aggregate price in USD and KRW as the second comparison |
-| `/onchain/networks/solana/tokens/multi/{addresses}` with `include=top_pools` | Solana onchain price, total reserve, 24h volume, top pool |
-| `/onchain/networks/solana/tokens/{mint}/pools?sort=h24_volume_usd_desc` | the reference pool per token: first pool by 24h volume that is paired with USDC, USDT or SOL; its price for the token is the onchain reference and its reserve is what the thin-liquidity flag looks at (the aggregate token price can follow a pool with a fake reserve) |
-| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | listing-day replay panel (hourly series around each 2026 Upbit listing) |
+| `/onchain/networks/solana/tokens/multi/{addresses}` with `include=top_pools` | Solana onchain price, reserve, 24h volume, candidate pools |
+| `/onchain/networks/solana/tokens/{mint}/pools?sort=h24_volume_usd_desc` | the reference pool when the included pools have no healthy pair: first pool by 24h volume paired with USDC, USDT or SOL (the aggregate token price can follow a pool with a fake reserve) |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | listing-day replay (hourly series around each 2026 Upbit listing) |
 
-Keyless mode exists so a judge can run the snapshot without an account: the public host is used with a slow call gap, and the onchain quotes come from the GeckoTerminal public API (same data, same JSON shape). The source is recorded on every quote and shown in the footer. With a key (`COINGECKO_API_KEY`, `COINGECKO_API_TIER=demo|pro`) everything goes through Coingecko API.
+Keyed and keyless runs differ:
+
+- **With a key** (`COINGECKO_API_KEY`, and `COINGECKO_API_TIER=pro` for the hackathon Analyst key), every call above goes to Coingecko API.
+- **Keyless**, so a judge can run it without an account, the Coingecko part uses the public host with a slow call gap. The onchain rows come from the GeckoTerminal public API, Coingecko's onchain data with the same JSON shape.
+
+The source of every onchain quote is recorded in the data and shown in the footer. The committed snapshot is a keyless run.
 
 Attribution follows the Coingecko attribution guide: "Powered by Coingecko API" with a link in the headline, next to the board and in the footer, and "On-chain data provided by GeckoTerminal" when the keyless stand-in is in use.
 
 ## How Solana is used
 
-- Solana onchain data is one side of every premium: DEX prices, reserves, volumes and the top pool per token, keyed by mint address.
-- Size impact: a Jupiter quote per token for $1k, $10k and $50k USDC buys (effective price, route, Jupiter's impact estimate) feeds the capturability panel. Quotes only; nothing is swapped.
+- Solana onchain data is one side of every premium: DEX prices, reserves, volumes and the chosen pool per token, keyed by mint address.
+- Size: Jupiter quotes for $1k, $10k and $50k USDC buys (effective price, route, Jupiter's impact estimate) are the buy side of the paper result. Quotes only; nothing is swapped.
 - Holdings: paste any Solana address or connect an injected wallet (public key only) and see which of your tokens have a KRW market and how they price in Korea. Balances come from the Jupiter balances endpoint with Solana JSON-RPC as fallback; SOL, SPL and Token-2022 balances are read.
-- Pool and mint links go to Solscan so each onchain number can be checked.
+- Each token links to a Jupiter swap that opens in the user's own wallet. Pool and mint links go to Solscan.
 
 ## Alerts
 
-Every snapshot also writes `data/alerts.json` and an RSS feed `data/alerts.xml` with two kinds of alert for liquid tokens (pool reserve at least $100k, no mismatch, not a stablecoin):
+Every snapshot also writes `data/alerts.json` and an RSS feed `data/alerts.xml` for tokens with a chosen pool of at least $100k, no mismatch, not a stablecoin. There are two kinds:
 
-- premium: Upbit vs Solana onchain on the USDT basis beyond 1% either way;
-- paper result: a $10,000 buy on Solana sold on Upbit that stays positive after the assumed costs (two exchange trades at 0.05% plus a 0.10% KRW/USDT spread, see `src/costs.ts`).
+- **Premium:** Upbit vs Solana onchain on the USDT basis beyond 1% either way. The alert names the native chain when it is not Solana.
+- **Paper result:** a $10,000 paper result that stays positive and counts under the rules above.
 
-Subscribe to the feed on the live site to see gaps as they appear; each item links to the token's detail on the board. Paper numbers under stated assumptions, not advice. `npm run alerts` rebuilds both files from an existing `latest.json`.
+Each item links to the token's detail on the board. `npm run alerts` rebuilds both files from an existing `latest.json`.
 
 ## Run it
 
-Node 20 or newer (tested on 24), npm, any OS. Keyless works out of the box.
+Node 20 or newer (tested on 22 and 24), npm, any OS. Keyless works out of the box.
 
 ```
 npm ci
-copy .env.example .env      # optional: add a Coingecko key (cp on Linux and macOS)
-npm run snapshot            # writes web/public/data/latest.json and appends history.json (about 8 minutes keyless, under a minute with a key)
-npm run snapshot:check      # recomputes every premium from the raw fields, exits non-zero on any mismatch
+cp .env.example .env        # optional: add a Coingecko key (copy on Windows cmd)
+npm run snapshot            # writes web/public/data/latest.json, history.json, alerts.json, alerts.xml
+npm run snapshot:check      # recomputes every premium and Korean leg from the raw fields, exits non-zero on any mismatch
+npm run summary             # the headline numbers quoted in this README
 npm run crosscheck          # compares the snapshot's Upbit prices and the USDT basis with Upbit's own ticker right now
 npm run replay              # listing-day replay from Upbit notices and pool hourly OHLCV, writes replay.json
-npm test                    # unit tests for the premium arithmetic
+npm test                    # unit tests: premium arithmetic, order book walks, paper-result gates, alerts, notice parsing
 npm run dev                 # http://localhost:5173
 ```
 
+A keyless snapshot took 7 minutes on 13 December 2026. Most of that is waiting on public rate limits: Coingecko, GeckoTerminal, and Jupiter at one call per second.
+
 `history.json` is a rolling record (default 288 points, two days at ten-minute snapshots) of the two dollars, the dollar premium and each token's premium on the USDT basis; the board draws it as sparklines. In Actions the previous history is fetched from the live site before appending, because each deploy replaces the files.
 
-`npm run build` produces a static site in `web/dist`. The GitHub Actions workflow runs the snapshot every 10 minutes with the key in a repository secret, checks the numbers, and deploys to GitHub Pages. The schedule and the deploy run only when the repository variable `LIVE_SITE` is `true`, so a fork does not start a ten-minute job by itself. The key never enters the repository or the browser.
+`npm run build` produces a static site in `web/dist`. The schedule and the deploy run only when the repository variable `LIVE_SITE` is `true`, so a fork does not start a ten-minute job by itself. The key lives in a repository secret and never enters the repository or the browser.
 
 ## Screenshots
 
-Captured from the built site with a headless browser, data from a live keyless snapshot.
+Captured from the built site with a headless browser, from the committed snapshot.
 
-![Board: two dollar bases, premiums on the USDT basis, sparklines, flags](docs/screens/board.png)
+![Board: two dollar bases, headline, alerts, premiums on the USDT basis with sparklines, paper result, flags](docs/screens/board.png)
 
-![Detail: both conversions with their divisors, the chosen pool, size quotes and the paper result after costs](docs/screens/detail.png)
+![Detail: both conversions with their divisors, Coingecko depth, the chosen pool, and the paper result walked through the Upbit books](docs/screens/detail.png)
 
 ![Holdings: a pasted address, its tokens with a KRW market, priced in Korea](docs/screens/holdings.png)
 
@@ -85,16 +139,16 @@ Captured from the built site with a headless browser, data from a live keyless s
 
 ## Built from 1 December
 
-Everything in this repository was written from 11 December 2026 for this hackathon. The author previously built a private, read-only arbitrage watcher for Korean exchanges in November 2026; none of its code is used here. Two design lessons from it are: convert KRW on an explicit dollar basis and show which one, and treat deposit and withdrawal state as part of the price.
+Everything in this repository was written from 11 December 2026 for this hackathon.
 
-## Limits, honestly
+## Limits
 
-- Keyless Coingecko access is rate limited; a snapshot takes about five minutes (most of it Jupiter quotes at one call per second). With the Analyst key the Coingecko part takes seconds.
-- Keyless, the onchain OHLCV history reaches back only a few months, so the listing-day replay covers the most recent 2026 listings; with a key the earlier ones (IO, SOON, KMNO) are added.
+- Keyless, the onchain OHLCV history reaches back only a few months, so the listing-day replay covers the most recent 2026 listings; with a key the earlier ones are added.
 - The Upbit announcements API refuses GitHub runner IPs (403), so in Actions the replay step keeps the committed `replay.json`; refresh it with `npm run replay` from a normal connection.
 - The listing notice time is when Upbit announced the market, not when trading opened; KRW candles start when the market opened, so the premium series starts there.
-- Bithumb deposit and withdrawal state comes from Bithumb's public asset status endpoint. Upbit publishes market warnings and cautions on its public market list but wallet state needs an authenticated call, so an Upbit deposit halt shows only if it is also a market caution.
-- Multi-chain tokens whose Solana presence is a tiny bridged pool show as `thin_liquidity` or `mismatch_suspect`. The board hides them by default; the toggle shows them.
+- Bithumb KRW prices are converted with the Upbit USDT rate (one dollar basis for the whole board); Bithumb's own USDT price is in the snapshot and is usually within a won of it.
+- Bithumb deposit and withdrawal state comes from Bithumb's public asset status endpoint. Upbit's wallet state needs an authenticated call, so an Upbit deposit halt shows only if it is also a market caution, and the `native_elsewhere` flag stands in for the deposit network.
+- The order books are the 30 visible levels at one moment; a real transfer takes minutes and the book moves.
 - Nothing here executes anything. There is no order, swap or signature in the code.
 
 ## License

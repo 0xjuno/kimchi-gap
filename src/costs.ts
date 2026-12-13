@@ -6,12 +6,13 @@ export const COSTS = {
   /** Two trades in Korea: token to KRW, then KRW to USDT to compare on the USDT basis. */
   cex_trades: 2,
   cex_fee_source: { text: "Upbit fee guide (KRW market 0.05% per trade)", url: "https://upbit.com/service_center/guide" },
-  /** Crossing the Upbit KRW-USDT book once, percent. Our assumption, not a measurement. */
-  krw_usdt_spread_pct: 0.1,
-  spread_note: "our assumption for crossing the Upbit KRW-USDT book once; measure the live spread before relying on it",
+  book_source: { text: "Upbit public order books (30 levels)", url: "https://api.upbit.com/v1/orderbook?markets=KRW-USDT" },
   quote_source: { text: "Jupiter quote API (ExactIn, 50 bps slippage setting)", url: "https://dev.jup.ag/docs/swap-api/get-quote" },
-  transfer_note: "The Korean sell price is the last trade, not the bid. Solana transfer fee is negligible; exchange withdrawal fees, transfer time and price moves during transfer are not modeled. Korean exchanges apply travel-rule checks to deposits from external wallets, which can delay or refuse a transfer.",
-  get total_pct(): number { return this.cex_taker_pct * this.cex_trades + this.krw_usdt_spread_pct; },
+  transfer_note: "The Korean side walks the visible Upbit bids for the token and the KRW-USDT asks, fetched seconds after the Jupiter quote; the book can move before a real transfer lands. Solana transfer fee is negligible; exchange withdrawal fees, transfer time and price moves during transfer are not modeled. Korean exchanges apply travel-rule checks to deposits from external wallets, which can delay or refuse a transfer.",
+  /** Fees only: spreads and depth are measured from the order books, not assumed. */
+  get total_pct(): number { return this.cex_taker_pct * this.cex_trades; },
+  /** Largest gap allowed between the Jupiter quote and the Upbit book for a paper result to count, seconds. */
+  max_gap_s: 120,
 };
 
 /** Alert thresholds. */

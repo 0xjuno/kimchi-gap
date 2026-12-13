@@ -6,17 +6,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ALERT, COSTS } from "./costs.js";
-import { netEdgePct } from "./premium.js";
+import { paperResult } from "./paper.js";
 import type { Alert, Snapshot, TokenRow } from "./types.js";
 
 const isLiquid = (t: TokenRow) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect") && !t.flags.includes("stablecoin");
 
-/** Paper result after costs for a buy of `size` USDC on Solana sold on the token's Upbit market, USDT basis. */
-export function paperNetPct(s: Snapshot, t: TokenRow, size = ALERT.size_usd): number | null {
-  const q = t.impact.find((i) => i.size_usd === size);
-  const up = t.quotes.find((x) => x.exchange === "upbit");
-  if (!q || !up || !s.basis.usdt_krw_upbit) return null;
-  return netEdgePct(up.last_krw / s.basis.usdt_krw_upbit, q.effective_price_usd, COSTS.total_pct);
+/** Paper result for the alert size; null when there is no deliverable, fresh, fully filled number (see paper.ts). */
+export function paperNetPct(_s: Snapshot, t: TokenRow, size = ALERT.size_usd): number | null {
+  return paperResult(t, size).net;
 }
 
 export function buildAlerts(s: Snapshot): Alert[] {
@@ -26,12 +23,12 @@ export function buildAlerts(s: Snapshot): Alert[] {
     const p = t.premiums.find((x) => x.exchange === "upbit" && x.vs === "onchain" && x.basis === "usdt_upbit");
     if (p && Math.abs(p.pct) >= ALERT.premium_abs_pct) {
       out.push({ kind: "premium", coin_id: t.coin_id, symbol: t.symbol, exchange: "upbit", value_pct: p.pct, as_of: s.generated_at,
-        text: `${t.symbol} trades ${p.pct >= 0 ? "above" : "below"} its Solana price on Upbit by ${Math.abs(p.pct).toFixed(2)}% on the USDT basis (pool reserve $${Math.round(t.onchain?.pool_reserve_usd ?? 0).toLocaleString()})`, flags: t.flags });
+        text: `${t.symbol} trades ${p.pct >= 0 ? "above" : "below"} its Solana price on Upbit by ${Math.abs(p.pct).toFixed(2)}% on the USDT basis (pool reserve $${Math.round(t.onchain?.pool_reserve_usd ?? 0).toLocaleString()}${t.flags.includes("native_elsewhere") ? `; native to ${t.native_platform ?? "another chain"}, check Upbit's deposit network` : ""})`, flags: t.flags });
     }
     const net = paperNetPct(s, t);
     if (net !== null && net >= 0) {
       out.push({ kind: "net", coin_id: t.coin_id, symbol: t.symbol, exchange: "upbit", value_pct: net, as_of: s.generated_at,
-        text: `${t.symbol}: a $${ALERT.size_usd.toLocaleString()} buy on Solana sold on Upbit shows +${net.toFixed(2)}% on paper after ${COSTS.total_pct.toFixed(2)}% assumed costs`, flags: t.flags });
+        text: `${t.symbol}: a $${ALERT.size_usd.toLocaleString()} buy on Solana, sold into the Upbit bids and swapped to USDT at the asks, shows +${net.toFixed(2)}% on paper after ${COSTS.total_pct.toFixed(2)}% taker fees`, flags: t.flags });
     }
   }
   out.sort((a, b) => Math.abs(b.value_pct) - Math.abs(a.value_pct));
@@ -53,7 +50,7 @@ export function alertsRss(alerts: Alert[], siteUrl: string, generatedAt: string)
   <channel>
     <title>Kimchi Gap alerts</title>
     <link>${esc(siteUrl)}</link>
-    <description>Korean premium of Solana tokens on the USDT basis beyond ${ALERT.premium_abs_pct}%, and positive paper results after costs at $${ALERT.size_usd.toLocaleString()}. Powered by Coingecko API.</description>
+    <description>Korean premium of Solana tokens on the USDT basis beyond ${ALERT.premium_abs_pct}%, and positive paper results at $${ALERT.size_usd.toLocaleString()} with the Korean side walked through the live Upbit order books. Powered by Coingecko API.</description>
     <lastBuildDate>${new Date(generatedAt).toUTCString()}</lastBuildDate>
 ${items}
   </channel>

@@ -31,7 +31,7 @@ async function upbitListingNotices(sinceIso: string): Promise<Notice[]> {
 }
 
 /** "레이디움(RAY) KRW, USDT 마켓 디지털 자산 추가" -> [RAY]; "에이(A), 비(B) KRW 마켓 ..." -> [A, B]. Empty when KRW is not among the markets. */
-function parseKrwListing(title: string): string[] {
+export function parseKrwListing(title: string): string[] {
   const m = title.match(/^(.*)\)\s*(.*?)마켓 디지털 자산 추가/);
   if (!m || !/KRW|원화/.test(m[2])) return [];
   return [...(m[1] + ")").matchAll(/\(([A-Z0-9]{2,10})\)/g)].map((x) => x[1]);
@@ -131,4 +131,4 @@ async function main() {
   console.log(JSON.stringify({ generated_at: out.generated_at, series: series.map((s) => ({ symbol: s.symbol, notice_at: s.notice_at, ...s.summary })) }, null, 1));
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+if (process.argv[1] && /replay\.(ts|js)$/.test(process.argv[1])) main().catch((e) => { console.error(e); process.exit(1); });
