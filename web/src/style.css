@@ -63,6 +63,7 @@ svg.spark path { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-li
 svg.spark circle { fill: var(--accent); }
 svg.spark line.zero { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 2; }
 
+table.board td.route { white-space: normal; max-width: 240px; font-size: 12px; }
 table.board td.l:last-child { white-space: normal; min-width: 150px; }
 .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
 .chip { font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); background: var(--panel-2); cursor: help; }

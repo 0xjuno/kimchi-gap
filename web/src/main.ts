@@ -289,7 +289,7 @@ function impactBlock(s: Snapshot, t: TokenRow) {
     const p = paperResult(t, i.size_usd);
     return el("tr", {},
       el("td", {}, `$${i.size_usd.toLocaleString()}`), el("td", {}, i.out_tokens.toLocaleString("en-US", { maximumFractionDigits: 4 })), el("td", {}, fmtUsd(i.effective_price_usd)),
-      el("td", { class: (i.vs_onchain_pct ?? 0) > 0 ? "neg" : "pos" }, fmtPct(i.vs_onchain_pct)), el("td", {}, i.jupiter_price_impact_pct === null ? "n/a" : fmtPct(i.jupiter_price_impact_pct)), el("td", { class: "l" }, i.route),
+      el("td", { class: (i.vs_onchain_pct ?? 0) > 0 ? "neg" : "pos" }, fmtPct(i.vs_onchain_pct)), el("td", {}, i.jupiter_price_impact_pct === null ? "n/a" : fmtPct(i.jupiter_price_impact_pct)), el("td", { class: "l route" }, i.route),
       el("td", {}, k?.sell_avg_krw ? fmtKrw(k.sell_avg_krw) : "n/a", k && !k.complete ? el("span", { class: "sub" }, "book ran out") : null),
       el("td", {}, k?.usdt_avg_krw ? fmtKrw(k.usdt_avg_krw) : "n/a"),
       el("td", {}, k ? `$${k.usdt_received.toLocaleString("en-US", { maximumFractionDigits: 2 })}` : "n/a", k ? el("span", { class: "sub" }, `book ${k.gap_s}s after quote`) : null),
@@ -371,7 +371,7 @@ function renderHoldings(s: Snapshot) {
 function applyOnly(only: string | null) {
   if (!only) return;
   const keep: Record<string, string[]> = {
-    board: ["header.top", "section.basis", "div.controls", "#table"],
+    board: ["header.top", "section.basis", "section.headline", "section.alerts", "div.controls", "#table"],
     detail: ["#detail"],
     holdings: ["#holdings"],
     replay: ["#replay"],
