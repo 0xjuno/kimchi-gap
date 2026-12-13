@@ -1,23 +1,10 @@
 {
  "version": 1,
- "generated_at": "2026-12-13T04:07:50.917Z",
+ "generated_at": "2026-12-13T17:34:26.902Z",
  "thresholds": {
   "premium_abs_pct": 1,
   "size_usd": 10000,
   "costs_pct": 0.1
  },
- "alerts": [
-  {
-   "kind": "premium",
-   "coin_id": "arcium",
-   "symbol": "ARX",
-   "exchange": "upbit",
-   "value_pct": -1.18,
-   "as_of": "2026-12-13T04:07:50.917Z",
-   "text": "ARX trades below its Solana price on Upbit by 1.18% (Upbit book mid vs Solana mid from a $1k Jupiter round trip, read seconds apart; pool reserve $351,218)",
-   "flags": [
-    "cg_anomaly"
-   ]
-  }
- ]
+ "alerts": []
 }

@@ -4,13 +4,7 @@
     <title>Kimchi Gap alerts</title>
     <link>https://0xjuno.github.io/kimchi-gap/</link>
     <description>Korean premium of Solana tokens on the USDT basis beyond 1%, and positive paper results at $10,000 with the Korean side walked through the live Upbit order books. Powered by Coingecko API.</description>
-    <lastBuildDate>Sun, 13 Dec 2026 04:07:50 GMT</lastBuildDate>
-    <item>
-      <title>Premium ARX -1.18%</title>
-      <link>https://0xjuno.github.io/kimchi-gap/?token=arcium</link>
-      <guid isPermaLink="false">premium-arcium-2026-12-13T04:07:50.917Z</guid>
-      <pubDate>Sun, 13 Dec 2026 04:07:50 GMT</pubDate>
-      <description>ARX trades below its Solana price on Upbit by 1.18% (Upbit book mid vs Solana mid from a $1k Jupiter round trip, read seconds apart; pool reserve $351,218). Flags: cg_anomaly. Paper numbers under stated assumptions, not advice. Powered by Coingecko API.</description>
-    </item>
+    <lastBuildDate>Sun, 13 Dec 2026 17:34:26 GMT</lastBuildDate>
+
   </channel>
 </rss>

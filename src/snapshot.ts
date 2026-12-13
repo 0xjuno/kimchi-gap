@@ -185,14 +185,15 @@ async function main() {
                 row.korea = koreaLeg(q.size_usd, q.out_tokens, tb, ub, COSTS.cex_taker_pct, q.as_of);
                 const tt = topOfBook(tb), tu = topOfBook(ub);
                 // Same-moment premium from the smallest size: book mids against the Jupiter buy price, seconds apart.
-                if (!fresh && tt.mid && tu.mid && tt.bid && tt.ask) {
+                if (!fresh && size === IMPACT_SIZES_USD[0] && tt.mid && tu.mid && tt.bid && tt.ask) {
                   // Solana mid from a Jupiter round trip at the same size, so DEX fees and impact cancel out.
                   const back = await sellQuote(mint, oc.decimals!, q.out_tokens);
                   if (back) {
                     const sellUsd = back.usdc_out / q.out_tokens;
                     const midUsd = (q.effective_price_usd + sellUsd) / 2;
                     fresh = { upbit_bid_krw: tt.bid, upbit_ask_krw: tt.ask, upbit_mid_krw: tt.mid, usdt_mid_krw: tu.mid, jupiter_1k_buy_usd: q.effective_price_usd, jupiter_1k_sell_usd: sellUsd,
-                      solana_mid_usd: midUsd, premium_pct: round(pct(tt.mid / tu.mid, midUsd)), book_read_at: tb.fetched_at ?? tb.as_of, quote_as_of: back.as_of };
+                      solana_mid_usd: midUsd, premium_pct: round(pct(tt.mid / tu.mid, midUsd)), roundtrip_spread_pct: round(pct(q.effective_price_usd, sellUsd)),
+                      gap_s: Math.round(Math.abs(Date.parse(back.as_of) - Date.parse(tb.fetched_at ?? tb.as_of)) / 1000), book_read_at: tb.fetched_at ?? tb.as_of, quote_as_of: back.as_of };
                   }
                 }
                 // Reverse direction at the alert size: USDT to KRW at the bids, token at the asks, then a Jupiter sell quote.

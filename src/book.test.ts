@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sellIntoBids, buyWithQuote, koreaLeg, type Book } from "./book.js";
-import { paperResult, reversePaper } from "./paper.js";
+import { paperResult, reversePaper, alertPremium } from "./paper.js";
 import { buildAlerts } from "./alerts.js";
 import type { Snapshot, TokenRow } from "./types.js";
 
@@ -66,7 +66,7 @@ test("paperResult gates: other chains, thin book, stale pairing", () => {
 });
 
 test("alerts: same-moment premium first, last trade only when recent, net only when the paper result counts", () => {
-  const fresh = { upbit_bid_krw: 1, upbit_ask_krw: 1, upbit_mid_krw: 1, usdt_mid_krw: 1, jupiter_1k_buy_usd: 1, jupiter_1k_sell_usd: 1, solana_mid_usd: 1, premium_pct: 1.5, book_read_at: "", quote_as_of: "" };
+  const fresh = { upbit_bid_krw: 1, upbit_ask_krw: 1, upbit_mid_krw: 1, usdt_mid_krw: 1, jupiter_1k_buy_usd: 1, jupiter_1k_sell_usd: 1, solana_mid_usd: 1, premium_pct: 1.5, roundtrip_spread_pct: 0.5, gap_s: 1, book_read_at: "", quote_as_of: "" };
   const at = (iso: string) => ({ ...row().quotes[0], ticker_timestamp: iso });
   const s = { generated_at: "2026-12-13T03:00:00Z", basis: {}, tokens: [
     row({ fresh }),
@@ -85,4 +85,11 @@ test("reversePaper: counts only complete, deliverable, close in time", () => {
   assert.equal(reversePaper(row({ reverse: { ...rev, gap_s: 500 } })).net, null);
   assert.equal(reversePaper(row({ reverse: { ...rev, complete: false, net_pct: null } })).why, "Upbit book too thin for this size");
   assert.equal(reversePaper(row({ reverse: rev, flags: ["native_elsewhere"], native_platform: "ethereum" })).net, null);
+});
+
+test("alertPremium: a wide Solana round trip raises no premium alert", () => {
+  const f = { upbit_bid_krw: 1, upbit_ask_krw: 1, upbit_mid_krw: 1, usdt_mid_krw: 1, jupiter_1k_buy_usd: 1, jupiter_1k_sell_usd: 1, solana_mid_usd: 1, premium_pct: -1.2, roundtrip_spread_pct: 0.4, gap_s: 1, book_read_at: "", quote_as_of: "" };
+  assert.equal(alertPremium(row({ fresh: f }), "2026-12-13T03:00:00Z")?.pct, -1.2);
+  assert.equal(alertPremium(row({ fresh: { ...f, roundtrip_spread_pct: 13.5 } }), "2026-12-13T03:00:00Z"), null);
+  assert.equal(alertPremium(row({ fresh: { ...f, gap_s: 300 } }), "2026-12-13T03:00:00Z"), null);
 });

@@ -119,8 +119,9 @@ export interface TokenRow {
   /** Other chains Coingecko lists a contract for (coins/list platforms). */
   other_chains: string[];
   /**
-   * Same-moment premium: Upbit order-book mid (token and KRW-USDT) against the Jupiter $1k buy price,
-   * read seconds apart. The last-trade premiums above can be minutes old on quiet markets.
+   * Same-moment premium: Upbit order-book mid (token and KRW-USDT) against the Solana mid of a $1k
+   * Jupiter round trip, read seconds apart. The ticker premiums above carry Coingecko's ticker time,
+   * often several minutes old.
    */
   fresh?: FreshPremium | null;
   /** Reverse paper trade at $10k: USDT sold for KRW, token bought at the Upbit asks, sold on Solana via Jupiter for USDC. */
@@ -193,6 +194,10 @@ export interface FreshPremium {
   solana_mid_usd: number;
   /** (Upbit mid / USDT mid) over the Solana mid, percent. */
   premium_pct: number;
+  /** Jupiter $1k buy price over the sell-back price, percent: the Solana round-trip spread. */
+  roundtrip_spread_pct: number;
+  /** Seconds between the Upbit book read and the Jupiter sell-back quote. */
+  gap_s: number;
   book_read_at: string;
   quote_as_of: string;
 }

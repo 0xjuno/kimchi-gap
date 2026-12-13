@@ -1,7 +1,7 @@
 // Headline numbers of a snapshot, so every number quoted in the README can be re-derived from the
 // committed data: npm run summary [path/to/latest.json]
 import { readFileSync } from "node:fs";
-import { paperResult, reversePaper } from "./paper.js";
+import { paperResult, reversePaper, alertPremium } from "./paper.js";
 import { ALERT } from "./costs.js";
 import type { Snapshot, TokenRow } from "./types.js";
 
@@ -26,6 +26,7 @@ const why = new Map<string, number>();
 for (const p of paper) if (p.net === null) { const k = (p.why ?? "n/a").split(":")[0]; why.set(k, (why.get(k) ?? 0) + 1); }
 console.log(`  not counted: ${[...why].map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`);
 const fresh = pooled.filter((t) => t.fresh).map((t) => t.fresh!.premium_pct);
-console.log(`same-moment premium (Upbit book mid vs Solana mid from a $1k Jupiter round trip) for ${fresh.length} of the ${pooled.length}: median ${r2(median(fresh))}%, beyond ±1% ${fresh.filter((x) => Math.abs(x) >= 1).length}`);
+const usable = pooled.map((t) => alertPremium(t, s.generated_at)).filter((p) => p && p.kind === "book").map((p) => p!.pct);
+console.log(`same-moment premium (Upbit book mid vs Solana mid from a $1k Jupiter round trip) for ${fresh.length} of the ${pooled.length}: median ${r2(median(fresh))}%, beyond ±1% ${usable.filter((x) => Math.abs(x) >= 1).length} (round trip within 2%: ${usable.length})`);
 const rev = pooled.map((t) => reversePaper(t));
 console.log(`reverse paper result at $${ALERT.size_usd.toLocaleString()} (USDT to KRW, token at Upbit asks, Jupiter sell): counted ${rev.filter((p) => p.net !== null).length}, positive ${rev.filter((p) => (p.net ?? -1) >= 0).length}, median ${r2(median(rev.filter((p) => p.net !== null).map((p) => p.net!)))}%`);

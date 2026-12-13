@@ -10,9 +10,9 @@ Who it is for: anyone holding or trading Solana tokens that also trade in Korea,
 
 ## The one idea
 
-Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` (72 of the 89 KRW tickers of these tokens in the committed snapshot) because they sit a few percent above the global price. That "anomaly" is the Korean premium, and most of it is the dollar. In the committed snapshot (2026-12-13 13:07 KST) USDT traded at 1,351 KRW on Upbit against an FX rate of 1,325.31, a 1.94% dollar premium. Convert KRW prices with the Upbit USDT rate instead of FX and the median Upbit premium over the Solana onchain price of the 31 tokens on Upbit with a chosen pool of at least $100k goes from 1.67% to -0.26% (all 62 non-stablecoin tokens: 1.63% to -0.30%). What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, symbol collision), undeliverable (deposits off, native to another chain) or too small to trade (order book depth).
+Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` (75 of the 89 KRW tickers of these tokens in the committed snapshot) because they sit a few percent above the global price. That "anomaly" is the Korean premium, and most of it is the dollar. In the committed snapshot (2026-12-14 02:34 KST) USDT traded at 1,350 KRW on Upbit against an FX rate of 1,325.31, a 1.86% dollar premium. Convert KRW prices with the Upbit USDT rate instead of FX and the median Upbit premium over the Solana onchain price of the 31 tokens on Upbit with a chosen pool of at least $100k goes from 1.75% to -0.11% (all 62 non-stablecoin tokens: 1.76% to -0.10%). What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, symbol collision), undeliverable (deposits off, native to another chain) or too small to trade (order book depth).
 
-And at size the tails mostly close. In the same snapshot a $10,000 paper trade (buy on Solana via Jupiter, sell into the Upbit bids, buy USDT at the asks, after fees) counted for 23 of those 31: none came out positive, and the median was -1.49%. For 8 of the rest Coingecko lists a native chain other than Solana, so Upbit most likely credits their deposits there. The reverse trade (USDT to KRW, the token at the Upbit asks, sold on Solana via Jupiter) counted for 23, none positive, median -1.40%. The same-moment premium (Upbit book mid against the Solana mid, read seconds apart) has a median of -0.03% across 31 tokens, 1 of them beyond ±1%. The board shows when that changes.
+And at size the tails mostly close. In the same snapshot a $10,000 paper trade (buy on Solana via Jupiter, sell into the Upbit bids, buy USDT at the asks, after fees) counted for 22 of those 31: none came out positive, and the median was -1.27%. For 8 of the rest Coingecko lists a native chain other than Solana, so Upbit most likely credits their deposits there; 1 more was not counted (no usable quote, or a book too thin or too far apart in time). The reverse trade (USDT to KRW, the token at the Upbit asks, sold on Solana via Jupiter) counted for 22, none positive, median -1.53%. The same-moment premium (Upbit book mid against the Solana mid, read seconds apart) has a median of 0.05% across 31 tokens; of the 26 whose Solana round trip is within 2%, 0 are beyond ±1%. The board shows when that changes.
 
 Every number in these paragraphs comes from `npm run summary` on the committed `web/public/data/latest.json`.
 
@@ -49,7 +49,7 @@ GitHub Actions runs the builder every 10 minutes, runs the checker, and deploys 
 
 ## Same-moment premium
 
-The premium columns use the Upbit last trade as Coingecko reports it. On a quiet market that trade can be minutes older than the Solana price it is compared with. For every token with a pool of at least $100k the board also shows a same-moment premium: the Upbit order-book mid (token, and KRW-USDT for the dollar) against the Solana mid, which is the average of a $1k Jupiter buy and the sale of the same tokens back to USDC, so DEX fees and impact cancel out. Both are read seconds apart. Alerts use this figure when it exists, and fall back to the last trade only when that trade is under 10 minutes old.
+The premium columns use the Upbit ticker as Coingecko reports it, and its time is often several minutes older than the Solana price it is compared with, even on liquid markets. For every token with a pool of at least $100k the board also shows a same-moment premium: the Upbit order-book mid (token, and KRW-USDT for the dollar) against the Solana mid, which is the average of a $1k Jupiter buy and the sale of the same tokens back to USDC, so DEX fees and impact roughly cancel out. Both are read seconds apart. When that round trip is wider than 2% (a thin Solana market), the mid is too loose for a 1% call and the token raises no premium alert. Alerts use this figure when it exists, and fall back to the ticker only when its time is under 10 minutes old.
 
 ## The paper result
 
@@ -59,7 +59,7 @@ For each token with a pool of at least $100k, the builder asks Jupiter for $1k, 
 2. Buy USDT with that KRW at the Upbit KRW-USDT asks.
 3. Compare USDT back with USDC in, after the 0.05% taker fee on both Upbit trades.
 
-The only assumption is the fee. The spread and depth on both Korean legs are measured from the books, and the buy side is measured by Jupiter. A result counts only when:
+The only assumptions are the fee and USDT = USDC at par. The spread and depth on both Korean legs are measured from the books, and the buy side is measured by Jupiter. A result counts only when:
 
 - both books cover the full size;
 - the quote and the book are under 120 seconds apart;

@@ -63,6 +63,7 @@ for (const t of s.tokens) {
   const f = t.fresh;
   if (f) {
     const expect = pct(f.upbit_mid_krw / f.usdt_mid_krw, f.solana_mid_usd);
+    if (Math.abs(pct(f.jupiter_1k_buy_usd, f.jupiter_1k_sell_usd) - f.roundtrip_spread_pct) > 0.011) problems.push(`${t.symbol}: round-trip spread ${f.roundtrip_spread_pct} is not buy over sell`);
     if (Math.abs((f.jupiter_1k_buy_usd + f.jupiter_1k_sell_usd) / 2 - f.solana_mid_usd) > 1e-9 * f.solana_mid_usd) problems.push(`${t.symbol}: Solana mid is not the average of the Jupiter buy and sell prices`);
     if (Math.abs(expect - f.premium_pct) > 0.011) problems.push(`${t.symbol}: fresh premium ${f.premium_pct} recomputed ${expect.toFixed(3)}`);
     if (Math.abs((f.upbit_bid_krw + f.upbit_ask_krw) / 2 - f.upbit_mid_krw) > 1e-9 * f.upbit_mid_krw) problems.push(`${t.symbol}: fresh mid is not (bid + ask) / 2`);

@@ -29,11 +29,15 @@ export function reversePaper(t: TokenRow): Paper {
 
 /** Premium to show and alert on: the same-moment book-mid premium when there is one, else the last-trade premium if the trade is recent. */
 export function alertPremium(t: TokenRow, generatedAt: string, maxTickerAgeS = 600): { pct: number; kind: "book" | "last"; note: string } | null {
-  if (t.fresh) return { pct: t.fresh.premium_pct, kind: "book", note: "Upbit book mid vs Solana mid from a $1k Jupiter round trip, read seconds apart" };
+  if (t.fresh) {
+    // A Solana mid inside a wide round trip cannot support a 1% call; such a token raises no premium alert.
+    if (t.fresh.roundtrip_spread_pct > COSTS.max_roundtrip_spread_pct || t.fresh.gap_s > COSTS.max_gap_s) return null;
+    return { pct: t.fresh.premium_pct, kind: "book", note: "Upbit book mid vs Solana mid from a $1k Jupiter round trip, read seconds apart" };
+  }
   const q = t.quotes.find((x) => x.exchange === "upbit");
   const p = t.premiums.find((x) => x.exchange === "upbit" && x.vs === "onchain" && x.basis === "usdt_upbit");
   if (!q || !p || !q.ticker_timestamp) return null;
   const age = (Date.parse(generatedAt) - Date.parse(q.ticker_timestamp)) / 1000;
   if (!(age <= maxTickerAgeS)) return null;
-  return { pct: p.pct, kind: "last", note: `Upbit last trade ${Math.round(age / 60)} min before the snapshot vs Solana pool price` };
+  return { pct: p.pct, kind: "last", note: `Coingecko ticker time ${Math.round(age / 60)} min before the snapshot vs Solana pool price` };
 }

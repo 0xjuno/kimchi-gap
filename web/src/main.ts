@@ -4,7 +4,7 @@ import type { Snapshot, TokenRow, Premium, Flag, ExchangeId, History } from "../
 import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, shortAddr } from "./format";
 import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAULT_RPC, type Holding } from "./wallet";
 import { mountReplay } from "./replay";
-import { paperResult, reversePaper } from "../../src/paper";
+import { paperResult, reversePaper, alertPremium } from "../../src/paper";
 import { COSTS, ALERT } from "../../src/costs";
 import type { Alert } from "../../src/types";
 let alertsData: { generated_at: string; alerts: Alert[] } | null = null;
@@ -118,15 +118,19 @@ function render(s: Snapshot) {
   const med = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : null; };
   const medFx = med(liquid.map((t) => premiumOf(t, "upbit", "fx", "onchain")?.pct).filter((x): x is number => x !== undefined && x !== null));
   const medUsdt = med(liquid.map((t) => premiumOf(t, "upbit", "usdt_upbit", "onchain")!.pct));
-  const beyond = liquid.filter((t) => Math.abs(premiumOf(t, "upbit", "usdt_upbit", "onchain")?.pct ?? 0) >= ALERT.premium_abs_pct);
+  const beyond = liquid.filter((t) => Math.abs(alertPremium(t, gen)?.pct ?? 0) >= ALERT.premium_abs_pct);
   const positive = liquid.filter((t) => (netAt(s, t, ALERT.size_usd) ?? -1) >= 0 || (reversePaper(t).net ?? -1) >= 0);
   app.append(el("section", { class: "headline card" },
     el("div", { class: "hl" }, el("span", { class: "n" }, fmtPct(dollarPremium)), " dollar premium in Korea right now"),
     el("div", { class: "hl" }, el("span", { class: "n" }, `${fmtPct(medFx)} → ${fmtPct(medUsdt)}`), ` median Upbit premium of ${liquid.length} tokens with a pool ≥ $100k: on FX, then on Upbit's own USDT. The anomaly is mostly the dollar.`),
-    el("div", { class: "hl" }, el("span", { class: "n" }, String(beyond.length)), ` of them beyond ±${ALERT.premium_abs_pct}% on the USDT basis`),
+    el("div", { class: "hl" }, el("span", { class: "n" }, String(beyond.length)), ` of them beyond ±${ALERT.premium_abs_pct}% mid to mid right now`),
     el("div", { class: "hl" }, el("span", { class: "n" }, String(positive.length)), ` with a positive paper result at $${ALERT.size_usd.toLocaleString()} in either direction, Upbit books and Jupiter quotes, after ${COSTS.total_pct.toFixed(2)}% fees`),
     el("div", { class: "hl s" }, `snapshot ${fmtTime(gen)} | `, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text)),
   ));
+  if (alertsData && !alertsData.alerts.length) {
+    app.append(el("section", { class: "alerts card" }, el("div", { class: "k" }, "Alerts (0) | ", el("a", { href: `${import.meta.env.BASE_URL}data/alerts.xml` }, "RSS"), " | ", el("a", { href: `${import.meta.env.BASE_URL}data/alerts.json` }, "JSON"),
+      ` | nothing right now: no token beyond ±${ALERT.premium_abs_pct}% mid to mid and no positive paper result at $${ALERT.size_usd.toLocaleString()}. The feed fills when that changes.`)));
+  }
   if (alertsData && alertsData.alerts.length) {
     const strip = el("section", { class: "alerts card" }, el("div", { class: "k" }, `Alerts (${alertsData.alerts.length}) | `, el("a", { href: `${import.meta.env.BASE_URL}data/alerts.xml` }, "RSS"), " | ", el("a", { href: `${import.meta.env.BASE_URL}data/alerts.json` }, "JSON"), " | paper numbers under stated assumptions, not advice"));
     const ul = el("ul");
@@ -206,7 +210,7 @@ function renderTable(s: Snapshot) {
       const w = Math.min(60, Math.round((Math.abs(p.pct) / maxAbs) * 60));
       pcell.append(el("span", { class: "bar" + (p.pct < 0 ? " neg" : ""), style: `width:${w}px` }), el("span", { class: p.pct >= 0 ? "pos" : "neg" }, fmtPct(p.pct)), el("span", { class: "sub" }, `${p.exchange} vs ${vsText}`));
       if (view.basis === "usdt_upbit" && view.vs === "onchain" && t.fresh && p.exchange === "upbit") {
-        pcell.append(el("span", { class: "sub", title: `Upbit book mid ${fmtKrw(t.fresh.upbit_mid_krw)} over USDT mid ${fmtKrw(t.fresh.usdt_mid_krw)}, against the Solana mid ${fmtUsd(t.fresh.solana_mid_usd)} (Jupiter $1k buy ${fmtUsd(t.fresh.jupiter_1k_buy_usd)}, sell back ${fmtUsd(t.fresh.jupiter_1k_sell_usd)}); read seconds apart at ${fmtTime(t.fresh.book_read_at)}. The figure above uses the Upbit last trade, which can be minutes older.` }, `mid vs mid now ${fmtPct(t.fresh.premium_pct)}`));
+        pcell.append(el("span", { class: "sub", title: `Upbit book mid ${fmtKrw(t.fresh.upbit_mid_krw)} over USDT mid ${fmtKrw(t.fresh.usdt_mid_krw)}, against the Solana mid ${fmtUsd(t.fresh.solana_mid_usd)} (Jupiter $1k buy ${fmtUsd(t.fresh.jupiter_1k_buy_usd)}, sell back ${fmtUsd(t.fresh.jupiter_1k_sell_usd)}); read seconds apart at ${fmtTime(t.fresh.book_read_at)}. Solana round-trip spread ${t.fresh.roundtrip_spread_pct}%; above ${COSTS.max_roundtrip_spread_pct}% the mid is too loose for an alert. The figure above uses Coingecko's ticker, whose time is often several minutes old.` }, `mid vs mid now ${fmtPct(t.fresh.premium_pct)}${t.fresh.roundtrip_spread_pct > COSTS.max_roundtrip_spread_pct ? ` (Solana spread ${t.fresh.roundtrip_spread_pct.toFixed(1)}%)` : ""}`));
       }
       if (view.basis === "usdt_upbit" && view.vs === "onchain") {
         const sp = spark(tokenSeries(t.coin_id), 84, 18, `Upbit vs onchain, USDT basis, last ${tokenSeries(t.coin_id).length} snapshots`);

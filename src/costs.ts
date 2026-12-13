@@ -13,6 +13,8 @@ export const COSTS = {
   get total_pct(): number { return this.cex_taker_pct * this.cex_trades; },
   /** Largest gap allowed between the Jupiter quote and the Upbit book for a paper result to count, seconds. */
   max_gap_s: 120,
+  /** Largest Solana round-trip spread (Jupiter $1k buy over sell-back) for the same-moment premium to count, percent. */
+  max_roundtrip_spread_pct: 2,
 };
 
 /** Alert thresholds. */
