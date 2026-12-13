@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sellIntoBids, buyWithQuote, koreaLeg, type Book } from "./book.js";
-import { paperResult } from "./paper.js";
+import { paperResult, reversePaper } from "./paper.js";
 import { buildAlerts } from "./alerts.js";
 import type { Snapshot, TokenRow } from "./types.js";
 
@@ -65,9 +65,24 @@ test("paperResult gates: other chains, thin book, stale pairing", () => {
   assert.equal(paperResult(row(), 1_000).net, null);
 });
 
-test("alerts: premium alert for a liquid token, net alert only when the paper result counts", () => {
-  const s = { generated_at: "2026-12-13T03:00:00Z", basis: {}, tokens: [row(), row({ coin_id: "y", symbol: "Y", flags: ["native_elsewhere"], other_chains: ["base"], native_platform: "base" })] } as unknown as Snapshot;
+test("alerts: same-moment premium first, last trade only when recent, net only when the paper result counts", () => {
+  const fresh = { upbit_bid_krw: 1, upbit_ask_krw: 1, upbit_mid_krw: 1, usdt_mid_krw: 1, jupiter_1k_buy_usd: 1, jupiter_1k_sell_usd: 1, solana_mid_usd: 1, premium_pct: 1.5, book_read_at: "", quote_as_of: "" };
+  const at = (iso: string) => ({ ...row().quotes[0], ticker_timestamp: iso });
+  const s = { generated_at: "2026-12-13T03:00:00Z", basis: {}, tokens: [
+    row({ fresh }),
+    row({ coin_id: "y", symbol: "Y", flags: ["native_elsewhere"], other_chains: ["base"], native_platform: "base", quotes: [at("2026-12-13T02:58:00Z")] }),
+    row({ coin_id: "z", symbol: "Z", quotes: [at("2026-12-13T02:30:00Z")] }),
+  ] } as unknown as Snapshot;
   const a = buildAlerts(s);
-  assert.deepEqual(a.map((x) => `${x.kind}:${x.symbol}`).sort(), ["net:X", "premium:X", "premium:Y"]);
-  assert.match(a.find((x) => x.symbol === "Y")!.text, /native to base/);
+  assert.deepEqual(a.map((x) => `${x.kind}:${x.symbol}`).sort(), ["net:X", "net:Z", "premium:X", "premium:Y"]);
+  assert.match(a.find((x) => x.kind === "premium" && x.symbol === "X")!.text, /book mid/);
+  assert.match(a.find((x) => x.symbol === "Y")!.text, /native chain as base/);
+});
+
+test("reversePaper: counts only complete, deliverable, close in time", () => {
+  const rev = { size_usdt: 10_000, krw_after_fee: 1, tokens_bought: 1, token_avg_krw: 1, usdc_out: 10_050, route: "r", complete: true, net_pct: 0.5, gap_s: 3, as_of: "" };
+  assert.equal(reversePaper(row({ reverse: rev })).net, 0.5);
+  assert.equal(reversePaper(row({ reverse: { ...rev, gap_s: 500 } })).net, null);
+  assert.equal(reversePaper(row({ reverse: { ...rev, complete: false, net_pct: null } })).why, "Upbit book too thin for this size");
+  assert.equal(reversePaper(row({ reverse: rev, flags: ["native_elsewhere"], native_platform: "ethereum" })).net, null);
 });

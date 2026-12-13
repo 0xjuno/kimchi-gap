@@ -118,6 +118,13 @@ export interface TokenRow {
   flags: Flag[];
   /** Other chains Coingecko lists a contract for (coins/list platforms). */
   other_chains: string[];
+  /**
+   * Same-moment premium: Upbit order-book mid (token and KRW-USDT) against the Jupiter $1k buy price,
+   * read seconds apart. The last-trade premiums above can be minutes old on quiet markets.
+   */
+  fresh?: FreshPremium | null;
+  /** Reverse paper trade at $10k: USDT sold for KRW, token bought at the Upbit asks, sold on Solana via Jupiter for USDC. */
+  reverse?: ReverseLeg | null;
   /** Native chain per Coingecko /coins/{id} asset_platform_id (null: the coin is a chain's own asset); undefined when not looked up. */
   native_platform?: string | null;
 }
@@ -172,4 +179,36 @@ export interface Snapshot {
   };
   sources: SourceNote[];
   attribution: { text: string; url: string };
+}
+
+export interface FreshPremium {
+  upbit_bid_krw: number;
+  upbit_ask_krw: number;
+  upbit_mid_krw: number;
+  usdt_mid_krw: number;
+  jupiter_1k_buy_usd: number;
+  /** Price per token when selling the same tokens back to USDC on Jupiter. */
+  jupiter_1k_sell_usd: number;
+  /** Solana mid: average of the Jupiter $1k buy and sell prices. */
+  solana_mid_usd: number;
+  /** (Upbit mid / USDT mid) over the Solana mid, percent. */
+  premium_pct: number;
+  book_read_at: string;
+  quote_as_of: string;
+}
+
+export interface ReverseLeg {
+  size_usdt: number;
+  krw_after_fee: number;
+  tokens_bought: number;
+  token_avg_krw: number | null;
+  usdc_out: number | null;
+  route: string | null;
+  /** Both Upbit books covered the size and Jupiter returned a route. */
+  complete: boolean;
+  /** USDC out over USDT in, percent. Null when incomplete. */
+  net_pct: number | null;
+  /** Seconds between the Upbit book read and the Jupiter sell quote. */
+  gap_s: number;
+  as_of: string;
 }

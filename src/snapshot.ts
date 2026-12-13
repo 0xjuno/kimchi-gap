@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { createCoingecko, coinsListWithPlatforms, exchangeKrwTickers, simplePrice, fxKrwPerUsd, type RawTicker } from "./coingecko.js";
 import { fetchOnchainQuotes } from "./onchain.js";
 import { fetchUpbitMarketEvents, fetchBithumbAssetStatus } from "./exchanges.js";
-import { sizeImpact } from "./jupiter.js";
-import { koreaLeg, upbitBooks } from "./book.js";
+import { sizeImpact, sellQuote } from "./jupiter.js";
+import { koreaLeg, koreaBuyLeg, topOfBook, upbitBooks } from "./book.js";
 import { nativePlatforms, NATIVE_CACHE } from "./platforms.js";
-import { COSTS } from "./costs.js";
+import { ALERT, COSTS } from "./costs.js";
 import { appendHistory } from "./history.js";
 import { writeAlerts } from "./alerts.js";
-import type { DollarBasis, ExchangeId, ExchangeQuote, Flag, Premium, SizeImpact, Snapshot, SourceNote, TokenRow } from "./types.js";
+import type { FreshPremium, ReverseLeg, DollarBasis, ExchangeId, ExchangeQuote, Flag, Premium, SizeImpact, Snapshot, SourceNote, TokenRow } from "./types.js";
 
 const IMPACT_SIZES_USD = [1_000, 10_000, 50_000];
 
@@ -166,6 +166,8 @@ async function main() {
     if (STABLE_IDS.has(id) || (g?.usd && Math.abs(g.usd - 1) < 0.03 && /usd|eur|dai/i.test(c?.symbol ?? ""))) flags.add("stablecoin");
     // Size impact only where it means something: priced, not thin, decimals known, not a stablecoin.
     let impact: SizeImpact[] = [];
+    let fresh: FreshPremium | null = null;
+    let reverse: ReverseLeg | null = null;
     if (oc?.price_usd && oc.decimals !== null && !flags.has("thin_liquidity") && !flags.has("mismatch_suspect") && !flags.has("stablecoin")) {
       try {
         const up = qs.find((x) => x.exchange === "upbit");
@@ -179,7 +181,30 @@ async function main() {
             try {
               const books = await upbitBooks([market, "KRW-USDT"]);
               const tb = books.get(market), ub = books.get("KRW-USDT");
-              if (tb && ub) row.korea = koreaLeg(q.size_usd, q.out_tokens, tb, ub, COSTS.cex_taker_pct, q.as_of);
+              if (tb && ub) {
+                row.korea = koreaLeg(q.size_usd, q.out_tokens, tb, ub, COSTS.cex_taker_pct, q.as_of);
+                const tt = topOfBook(tb), tu = topOfBook(ub);
+                // Same-moment premium from the smallest size: book mids against the Jupiter buy price, seconds apart.
+                if (!fresh && tt.mid && tu.mid && tt.bid && tt.ask) {
+                  // Solana mid from a Jupiter round trip at the same size, so DEX fees and impact cancel out.
+                  const back = await sellQuote(mint, oc.decimals!, q.out_tokens);
+                  if (back) {
+                    const sellUsd = back.usdc_out / q.out_tokens;
+                    const midUsd = (q.effective_price_usd + sellUsd) / 2;
+                    fresh = { upbit_bid_krw: tt.bid, upbit_ask_krw: tt.ask, upbit_mid_krw: tt.mid, usdt_mid_krw: tu.mid, jupiter_1k_buy_usd: q.effective_price_usd, jupiter_1k_sell_usd: sellUsd,
+                      solana_mid_usd: midUsd, premium_pct: round(pct(tt.mid / tu.mid, midUsd)), book_read_at: tb.fetched_at ?? tb.as_of, quote_as_of: back.as_of };
+                  }
+                }
+                // Reverse direction at the alert size: USDT to KRW at the bids, token at the asks, then a Jupiter sell quote.
+                if (size === ALERT.size_usd && oc.decimals !== null) {
+                  const k = koreaBuyLeg(size, tb, ub, COSTS.cex_taker_pct);
+                  const sq = k.tokens > 0 ? await sellQuote(mint, oc.decimals, k.tokens) : null;
+                  const complete = k.complete && !!sq;
+                  reverse = { size_usdt: size, krw_after_fee: k.krw, tokens_bought: k.tokens, token_avg_krw: k.token_avg_krw, usdc_out: sq?.usdc_out ?? null, route: sq?.route ?? null,
+                    complete, net_pct: complete ? round(pct(sq!.usdc_out, size)) : null,
+                    gap_s: sq ? Math.round(Math.abs(Date.parse(sq.as_of) - Date.parse(tb.fetched_at ?? tb.as_of)) / 1000) : 0, as_of: sq?.as_of ?? new Date().toISOString() };
+                }
+              }
             } catch (e) { log(`upbit orderbook failed for ${id}: ${String(e)}`); }
           }
           impact.push(row);
@@ -188,7 +213,7 @@ async function main() {
     }
     tokens.push({
       coin_id: id, symbol: (c?.symbol ?? qs[0].base).toUpperCase(), name: c?.name ?? qs[0].base, mint,
-      quotes: qs, global_usd: g?.usd ?? null, global_krw: g?.krw ?? null, onchain: oc, premiums, impact, flags: [...flags], other_chains: otherChains, native_platform: natives.get(id),
+      quotes: qs, global_usd: g?.usd ?? null, global_krw: g?.krw ?? null, onchain: oc, premiums, impact, flags: [...flags], other_chains: otherChains, native_platform: natives.get(id), fresh, reverse,
     });
   }
   sources.push({ name: "Upbit orderbook (KRW bids for the token, KRW-USDT asks; fetched right after each Jupiter quote)", url: "https://api.upbit.com/v1/orderbook", as_of: new Date().toISOString(), ok: tokens.some((t) => t.impact.some((i) => i.korea)) });

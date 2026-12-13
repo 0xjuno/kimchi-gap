@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generated_at": "2026-12-13T03:19:04.004Z",
+ "generated_at": "2026-12-13T04:07:50.917Z",
  "thresholds": {
   "premium_abs_pct": 1,
   "size_usd": 10000,
@@ -9,40 +9,14 @@
  "alerts": [
   {
    "kind": "premium",
-   "coin_id": "instadapp",
-   "symbol": "FLUID",
+   "coin_id": "arcium",
+   "symbol": "ARX",
    "exchange": "upbit",
-   "value_pct": 2.36,
-   "as_of": "2026-12-13T03:19:04.004Z",
-   "text": "FLUID trades above its Solana price on Upbit by 2.36% on the USDT basis (pool reserve $195,729; native to ethereum, check Upbit's deposit network)",
-   "flags": [
-    "cg_anomaly",
-    "native_elsewhere"
-   ]
-  },
-  {
-   "kind": "premium",
-   "coin_id": "seeker",
-   "symbol": "SKR",
-   "exchange": "upbit",
-   "value_pct": -1.29,
-   "as_of": "2026-12-13T03:19:04.004Z",
-   "text": "SKR trades below its Solana price on Upbit by 1.29% on the USDT basis (pool reserve $477,011)",
+   "value_pct": -1.18,
+   "as_of": "2026-12-13T04:07:50.917Z",
+   "text": "ARX trades below its Solana price on Upbit by 1.18% (Upbit book mid vs Solana mid from a $1k Jupiter round trip, read seconds apart; pool reserve $351,218)",
    "flags": [
     "cg_anomaly"
-   ]
-  },
-  {
-   "kind": "premium",
-   "coin_id": "injective-protocol",
-   "symbol": "INJ",
-   "exchange": "upbit",
-   "value_pct": 1.21,
-   "as_of": "2026-12-13T03:19:04.004Z",
-   "text": "INJ trades above its Solana price on Upbit by 1.21% on the USDT basis (pool reserve $166,733; native to ethereum, check Upbit's deposit network)",
-   "flags": [
-    "cg_anomaly",
-    "native_elsewhere"
    ]
   }
  ]

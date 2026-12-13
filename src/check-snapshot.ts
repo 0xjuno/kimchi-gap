@@ -60,6 +60,20 @@ for (const t of s.tokens) {
     if (k.sell_avg_krw && k.complete && Math.abs(k.krw_received / (1 - COSTS.cex_taker_pct / 100) - i.out_tokens * k.sell_avg_krw) > 1e-6 * k.krw_received) problems.push(`${t.symbol} $${i.size_usd}: KRW received is not tokens × average bid less the fee`);
     koreaChecked++;
   }
+  const f = t.fresh;
+  if (f) {
+    const expect = pct(f.upbit_mid_krw / f.usdt_mid_krw, f.solana_mid_usd);
+    if (Math.abs((f.jupiter_1k_buy_usd + f.jupiter_1k_sell_usd) / 2 - f.solana_mid_usd) > 1e-9 * f.solana_mid_usd) problems.push(`${t.symbol}: Solana mid is not the average of the Jupiter buy and sell prices`);
+    if (Math.abs(expect - f.premium_pct) > 0.011) problems.push(`${t.symbol}: fresh premium ${f.premium_pct} recomputed ${expect.toFixed(3)}`);
+    if (Math.abs((f.upbit_bid_krw + f.upbit_ask_krw) / 2 - f.upbit_mid_krw) > 1e-9 * f.upbit_mid_krw) problems.push(`${t.symbol}: fresh mid is not (bid + ask) / 2`);
+    koreaChecked++;
+  }
+  const r = t.reverse;
+  if (r) {
+    if (r.complete !== (r.net_pct !== null)) problems.push(`${t.symbol}: reverse net present ${r.net_pct !== null} but complete ${r.complete}`);
+    if (r.net_pct !== null && r.usdc_out !== null && Math.abs(pct(r.usdc_out, r.size_usdt) - r.net_pct) > 0.011) problems.push(`${t.symbol}: reverse net ${r.net_pct} is not USDC out over USDT in`);
+    koreaChecked++;
+  }
 }
 const counts = { tokens: s.tokens.length, with_onchain: s.tokens.filter((t) => !t.flags.includes("no_onchain")).length, cg_anomaly: s.tokens.filter((t) => t.flags.includes("cg_anomaly")).length };
 if (counts.tokens !== s.counts.solana_tokens || counts.with_onchain !== s.counts.with_onchain || counts.cg_anomaly !== s.counts.cg_anomaly) problems.push(`counts mismatch ${JSON.stringify(counts)} vs ${JSON.stringify(s.counts)}`);

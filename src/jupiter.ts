@@ -16,8 +16,9 @@ export interface JupiterQuote {
 }
 
 let last = 0;
-async function quoteOnce(outputMint: string, amountUsdc: number): Promise<Record<string, unknown> | null> {
-  const url = `${QUOTE}?inputMint=${USDC_MINT}&outputMint=${outputMint}&amount=${Math.round(amountUsdc * 1e6)}&slippageBps=50&swapMode=ExactIn`;
+async function quoteOnce(outputMint: string, amountUsdc: number, inputMint = USDC_MINT, rawAmount?: bigint): Promise<Record<string, unknown> | null> {
+  const amount = rawAmount !== undefined ? rawAmount.toString() : String(Math.round(amountUsdc * 1e6));
+  const url = `${QUOTE}?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amount}&slippageBps=50&swapMode=ExactIn`;
   for (let attempt = 0; attempt < 4; attempt++) {
     const wait = 1100 - (Date.now() - last);
     if (wait > 0) await sleep(wait);
@@ -50,4 +51,18 @@ export async function sizeImpact(mint: string, decimals: number, sizesUsd: numbe
     });
   }
   return out;
+}
+
+export interface JupiterSell { tokens_in: number; usdc_out: number; route: string; as_of: string }
+
+/** Sell quote: `tokens` of the mint for USDC (ExactIn). Null when there is no route. */
+export async function sellQuote(mint: string, decimals: number, tokens: number): Promise<JupiterSell | null> {
+  if (mint === USDC_MINT || !(tokens > 0)) return null;
+  const raw = BigInt(Math.floor(tokens * 10 ** Math.min(decimals, 12))) * 10n ** BigInt(Math.max(decimals - 12, 0));
+  const q = await quoteOnce(USDC_MINT, 0, mint, raw);
+  if (!q) return null;
+  const out = Number(q.outAmount) / 1e6;
+  if (!(out > 0)) return null;
+  const plan = (q.routePlan as { swapInfo?: { label?: string } }[] | undefined) ?? [];
+  return { tokens_in: tokens, usdc_out: out, route: plan.map((p) => p.swapInfo?.label ?? "?").join(" > ") || "direct", as_of: new Date().toISOString() };
 }

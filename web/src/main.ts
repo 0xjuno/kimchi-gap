@@ -4,7 +4,7 @@ import type { Snapshot, TokenRow, Premium, Flag, ExchangeId, History } from "../
 import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, shortAddr } from "./format";
 import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAULT_RPC, type Holding } from "./wallet";
 import { mountReplay } from "./replay";
-import { paperResult } from "../../src/paper";
+import { paperResult, reversePaper } from "../../src/paper";
 import { COSTS, ALERT } from "../../src/costs";
 import type { Alert } from "../../src/types";
 let alertsData: { generated_at: string; alerts: Alert[] } | null = null;
@@ -102,7 +102,7 @@ function render(s: Snapshot) {
   app.append(el("header", { class: "top" },
     el("h1", {}, "Kimchi Gap"),
     el("span", { class: "sub" }, "Korean premium of Solana tokens on Upbit and Bithumb against Solana DEX prices. Two dollars, every number sourced and timestamped."),
-    el("div", { class: "meta" }, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), ` | snapshot ${fmtTime(gen)} (${fmtTime(gen, "UTC")}) | ${fmtAge(ageSeconds(gen))}`, el("br"), `${s.counts.solana_tokens} tokens | ${s.counts.upbit_krw_markets} Upbit KRW markets | ${s.counts.bithumb_krw_markets} Bithumb KRW markets | ${s.counts.cg_anomaly} flagged is_anomaly by Coingecko`),
+    el("div", { class: "meta" }, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), ` | snapshot ${fmtTime(gen)} (${fmtTime(gen, "UTC")}) | ${fmtAge(ageSeconds(gen))}`, el("br"), `${s.counts.solana_tokens} tokens | ${s.counts.upbit_krw_markets} Upbit KRW markets | ${s.counts.bithumb_krw_markets} Bithumb KRW markets | ${s.tokens.flatMap((t) => t.quotes).filter((q) => q.is_anomaly).length} of ${s.tokens.flatMap((t) => t.quotes).length} KRW tickers of these tokens flagged is_anomaly by Coingecko`),
   ));
 
   const dollarPremium = b.usdt_premium_pct_upbit;
@@ -114,13 +114,17 @@ function render(s: Snapshot) {
   ));
 
   // Headline: the three numbers that answer "is there anything to look at right now?"
-  const liquid = s.tokens.filter((t) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect") && !t.flags.includes("stablecoin"));
+  const liquid = s.tokens.filter((t) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect") && !t.flags.includes("stablecoin") && premiumOf(t, "upbit", "usdt_upbit", "onchain"));
+  const med = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : null; };
+  const medFx = med(liquid.map((t) => premiumOf(t, "upbit", "fx", "onchain")?.pct).filter((x): x is number => x !== undefined && x !== null));
+  const medUsdt = med(liquid.map((t) => premiumOf(t, "upbit", "usdt_upbit", "onchain")!.pct));
   const beyond = liquid.filter((t) => Math.abs(premiumOf(t, "upbit", "usdt_upbit", "onchain")?.pct ?? 0) >= ALERT.premium_abs_pct);
-  const positive = liquid.filter((t) => (netAt(s, t, ALERT.size_usd) ?? -1) >= 0);
+  const positive = liquid.filter((t) => (netAt(s, t, ALERT.size_usd) ?? -1) >= 0 || (reversePaper(t).net ?? -1) >= 0);
   app.append(el("section", { class: "headline card" },
     el("div", { class: "hl" }, el("span", { class: "n" }, fmtPct(dollarPremium)), " dollar premium in Korea right now"),
-    el("div", { class: "hl" }, el("span", { class: "n" }, String(beyond.length)), ` of ${liquid.length} tokens with a pool ≥ $100k beyond ±${ALERT.premium_abs_pct}% on the USDT basis`),
-    el("div", { class: "hl" }, el("span", { class: "n" }, String(positive.length)), ` with a positive paper result at $${ALERT.size_usd.toLocaleString()}: Upbit bids and USDT asks, after ${COSTS.total_pct.toFixed(2)}% fees`),
+    el("div", { class: "hl" }, el("span", { class: "n" }, `${fmtPct(medFx)} → ${fmtPct(medUsdt)}`), ` median Upbit premium of ${liquid.length} tokens with a pool ≥ $100k: on FX, then on Upbit's own USDT. The anomaly is mostly the dollar.`),
+    el("div", { class: "hl" }, el("span", { class: "n" }, String(beyond.length)), ` of them beyond ±${ALERT.premium_abs_pct}% on the USDT basis`),
+    el("div", { class: "hl" }, el("span", { class: "n" }, String(positive.length)), ` with a positive paper result at $${ALERT.size_usd.toLocaleString()} in either direction, Upbit books and Jupiter quotes, after ${COSTS.total_pct.toFixed(2)}% fees`),
     el("div", { class: "hl s" }, `snapshot ${fmtTime(gen)} | `, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text)),
   ));
   if (alertsData && alertsData.alerts.length) {
@@ -183,7 +187,7 @@ function renderTable(s: Snapshot) {
   const basisText = view.basis === "fx" ? "FX" : "Upbit USDT";
   const vsText = view.vs === "onchain" ? "Solana onchain" : "Coingecko global";
   const table = el("table", { class: "board" },
-    el("thead", {}, el("tr", {}, th("symbol", "Token", true), el("th", {}, "Upbit KRW"), el("th", {}, "Bithumb KRW"), el("th", {}, vsText + " USD"), th("premium", `Premium (${basisText} basis)`), th("liquidity", "Solana reserve"), th("volume", "KRW volume 24h"), th("net10k", "Paper @ $10k after fees"), el("th", { class: "l" }, "Flags"))),
+    el("thead", {}, el("tr", {}, th("symbol", "Token", true), el("th", {}, "Upbit KRW"), el("th", {}, "Bithumb KRW"), el("th", {}, vsText + " USD"), th("premium", `Premium (${basisText} basis)`), th("liquidity", "Solana reserve"), th("volume", "Volume 24h (USD, Coingecko)"), th("net10k", "Paper @ $10k after fees"), el("th", { class: "l" }, "Flags"))),
   );
   const tbody = el("tbody");
   if (!rows.length) tbody.append(el("tr", {}, el("td", { class: "empty", colspan: "9" }, "No rows match the filters.")));
@@ -201,6 +205,9 @@ function renderTable(s: Snapshot) {
     if (p) {
       const w = Math.min(60, Math.round((Math.abs(p.pct) / maxAbs) * 60));
       pcell.append(el("span", { class: "bar" + (p.pct < 0 ? " neg" : ""), style: `width:${w}px` }), el("span", { class: p.pct >= 0 ? "pos" : "neg" }, fmtPct(p.pct)), el("span", { class: "sub" }, `${p.exchange} vs ${vsText}`));
+      if (view.basis === "usdt_upbit" && view.vs === "onchain" && t.fresh && p.exchange === "upbit") {
+        pcell.append(el("span", { class: "sub", title: `Upbit book mid ${fmtKrw(t.fresh.upbit_mid_krw)} over USDT mid ${fmtKrw(t.fresh.usdt_mid_krw)}, against the Solana mid ${fmtUsd(t.fresh.solana_mid_usd)} (Jupiter $1k buy ${fmtUsd(t.fresh.jupiter_1k_buy_usd)}, sell back ${fmtUsd(t.fresh.jupiter_1k_sell_usd)}); read seconds apart at ${fmtTime(t.fresh.book_read_at)}. The figure above uses the Upbit last trade, which can be minutes older.` }, `mid vs mid now ${fmtPct(t.fresh.premium_pct)}`));
+      }
       if (view.basis === "usdt_upbit" && view.vs === "onchain") {
         const sp = spark(tokenSeries(t.coin_id), 84, 18, `Upbit vs onchain, USDT basis, last ${tokenSeries(t.coin_id).length} snapshots`);
         if (sp) pcell.append(el("span", { class: "sub" }, sp));
@@ -210,7 +217,7 @@ function renderTable(s: Snapshot) {
     tr.append(el("td", {}, fmtUsdCompact(t.onchain?.pool_reserve_usd), el("span", { class: "sub", title: `Chosen pool reserve; its 24h volume below. Token-level reserve ${fmtUsdCompact(t.onchain?.total_reserve_usd)} is the token endpoint's own figure, measured separately: it can be lower than one pool, or inflated by fake pools.` }, t.onchain?.top_pool ? `pool vol 24h ${fmtUsdCompact(t.onchain.top_pool.volume_24h_usd)}` : "")));
     tr.append(el("td", {}, fmtUsdCompact(t.quotes.reduce((a, q) => a + (q.volume_24h_usd_cg ?? 0), 0)), el("span", { class: "sub" }, "Coingecko converted")));
     const p10 = paperResult(t, 10_000);
-    tr.append(el("td", {}, p10.net === null ? el("span", { class: "sub", title: p10.why ?? "" }, (p10.why ?? "n/a").split(":")[0]) : el("span", { class: p10.net >= 0 ? "pos" : "neg" }, fmtPct(p10.net)), el("span", { class: "sub" }, p10.net === null ? "" : "paper")));
+    tr.append(el("td", {}, p10.net === null ? el("span", { class: "sub", title: p10.why ?? "" }, t.flags.includes("native_elsewhere") ? `native: ${t.native_platform ?? "other"}` : (p10.why ?? "n/a").split(":")[0]) : el("span", { class: p10.net >= 0 ? "pos" : "neg" }, fmtPct(p10.net)), el("span", { class: "sub" }, p10.net === null ? "" : "paper"), (() => { const r = reversePaper(t); return r.net !== null ? el("span", { class: "sub", title: "Reverse: USDT sold for KRW on Upbit, the token bought at the asks, sold on Solana via Jupiter." }, `reverse ${fmtPct(r.net)}`) : null; })()));
     tr.append(el("td", { class: "l" }, chips(t.flags)));
     tr.addEventListener("click", () => { view.selected = t.coin_id; renderTable(s); renderDetail(s, t); });
     tbody.append(tr);
@@ -265,7 +272,8 @@ function renderDetail(s: Snapshot, t: TokenRow) {
     ["Source", `${oc?.source ?? "n/a"} | ${fmtTime(oc?.as_of)}`],
     ["Coingecko global (simple/price)", `${fmtUsd(t.global_usd)} | ${fmtKrw(t.global_krw)}`],
   ]));
-  const premiumBlock = el("div", { class: "card" }, el("div", { class: "k" }, "Premiums (KRW price converted, over the comparison price)"), kv(t.premiums.map((p) => [`${p.exchange} vs ${p.vs} on ${p.basis === "fx" ? "FX" : "Upbit USDT"} basis`, el("span", { class: p.pct >= 0 ? "pos" : "neg" }, fmtPct(p.pct))] as [string, Node])));
+  const premiumBlock = el("div", { class: "card" }, el("div", { class: "k" }, "Premiums (KRW price converted, over the comparison price)"), kv([...t.premiums.map((p) => [`${p.exchange} vs ${p.vs} on ${p.basis === "fx" ? "FX" : "Upbit USDT"} basis (last trade)`, el("span", { class: p.pct >= 0 ? "pos" : "neg" }, fmtPct(p.pct))] as [string, Node]),
+    ...(t.fresh ? [[`upbit book mid vs Solana mid ($1k Jupiter round trip), same moment (${fmtTime(t.fresh.book_read_at)})`, el("span", { class: t.fresh.premium_pct >= 0 ? "pos" : "neg" }, fmtPct(t.fresh.premium_pct))] as [string, Node]] : [])]));
   host.replaceChildren(
     el("h2", {}, `${t.symbol} | ${t.name} | `, el("a", { href: `https://www.coingecko.com/en/coins/${t.coin_id}`, target: "_blank", rel: "noopener" }, "Coingecko")),
     el("div", { class: "grid" }, ...quoteBlocks, onchainBlock, premiumBlock),
@@ -301,11 +309,16 @@ function impactBlock(s: Snapshot, t: TokenRow) {
   return el("div", { class: "card", style: "margin-top:10px" },
     el("div", { class: "k" }, "What would this gap be worth at size? Buy on Solana with USDC, sell the same tokens into the Upbit KRW bids, buy USDT with the KRW at the Upbit KRW-USDT asks, compare USDT back with USDC in. On paper: Jupiter quotes at " + fmtTime(asOf) + ", Upbit books seconds later. Nothing is executed and nothing here is advice."),
     el("div", { style: "overflow-x:auto" }, table),
+    (() => {
+      const r = t.reverse, rp = reversePaper(t);
+      if (!r) return null;
+      return el("div", { class: "k", style: "margin-top:8px" }, `Reverse at $${r.size_usdt.toLocaleString()}: USDT sold into the KRW-USDT bids for ${fmtKrw(r.krw_after_fee)}, ${r.tokens_bought.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${t.symbol} bought at the Upbit asks (avg ${r.token_avg_krw ? fmtKrw(r.token_avg_krw) : "n/a"}), sold on Solana via Jupiter for ${r.usdc_out === null ? "n/a" : `$${r.usdc_out.toLocaleString("en-US", { maximumFractionDigits: 2 })}`}${r.route ? ` (${r.route})` : ""}, quote ${r.gap_s}s after the book: `, rp.net !== null ? el("span", { class: rp.net >= 0 ? "pos" : "neg" }, fmtPct(rp.net)) : el("span", {}, rp.why ?? "n/a"), " after fees.");
+    })(),
     el("div", { class: "s", style: "margin-top:6px" },
       `Fees assumed: taker ${COSTS.cex_taker_pct}% × ${COSTS.cex_trades} Upbit trades per `, el("a", { href: COSTS.cex_fee_source.url, target: "_blank", rel: "noopener" }, COSTS.cex_fee_source.text),
       `. Measured, not assumed: the buy price per `, el("a", { href: COSTS.quote_source.url, target: "_blank", rel: "noopener" }, COSTS.quote_source.text),
       `, and both Korean legs per `, el("a", { href: COSTS.book_source.url, target: "_blank", rel: "noopener" }, COSTS.book_source.text),
-      `. A result counts only when both books cover the full size, quote and book are under ${COSTS.max_gap_s}s apart, and the coin is native to Solana or only on Solana (a coin native to another chain is most likely credited there by Upbit). ${COSTS.transfer_note} The reverse direction (buy in Korea, sell on Solana) is not shown. Execution is yours: the Jupiter link above opens a swap in your own wallet; this board never signs or sends.`),
+      `. A result counts only when both books cover the full size, quote and book are under ${COSTS.max_gap_s}s apart, and the coin is native to Solana or only on Solana (a coin native to another chain is most likely credited there by Upbit). ${COSTS.transfer_note} The reverse line prices the other direction (buy in Korea, sell on Solana) the same way. Execution is yours: the Jupiter link above opens a swap in your own wallet; this board never signs or sends.`),
   );
 }
 
@@ -344,7 +357,7 @@ function renderHoldings(s: Snapshot) {
   const others = holdings.rows.length - matched.length;
   if (!matched.length) { host.append(el("div", { class: "msg" }, `None of these ${holdings.rows.length} balances has a KRW market on Upbit or Bithumb in this snapshot.`)); return; }
   const table = el("table", { class: "board", style: "margin-top:8px" },
-    el("thead", {}, el("tr", {}, el("th", { class: "l" }, "Token"), el("th", {}, "Balance"), el("th", {}, "Value onchain (USD)"), el("th", {}, "Value on Upbit (KRW)"), el("th", {}, "Same KRW as USD (USDT basis)"), el("th", {}, "Korea vs onchain (USDT basis)"), el("th", { class: "l" }, "Flags"))),
+    el("thead", {}, el("tr", {}, el("th", { class: "l" }, "Token"), el("th", {}, "Balance"), el("th", {}, "Value onchain (USD)"), el("th", {}, "Value in Korea (KRW)"), el("th", {}, "Same KRW as USD (USDT basis)"), el("th", {}, "Korea vs onchain (USDT basis)"), el("th", { class: "l" }, "Flags"))),
   );
   const tb = el("tbody");
   let totalUsd = 0;

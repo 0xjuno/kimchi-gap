@@ -75,6 +75,21 @@ export function koreaLeg(sizeUsd: number, tokens: number, tokenBook: Book, usdtB
   };
 }
 
+/** Korean half of the reverse trade: sell `sizeUsdt` USDT into the KRW-USDT bids, buy the token at its asks, after fees. */
+export function koreaBuyLeg(sizeUsdt: number, tokenBook: Book, usdtBook: Book, feePct: number): { krw: number; tokens: number; token_avg_krw: number | null; complete: boolean } {
+  const fee = feePct / 100;
+  const sell = sellIntoBids(sizeUsdt, usdtBook.bids);
+  const krw = sell.received * (1 - fee);
+  const buy = buyWithQuote(krw, tokenBook.asks);
+  return { krw, tokens: buy.received * (1 - fee), token_avg_krw: buy.avg_price, complete: sell.complete && buy.complete };
+}
+
+/** Top of book: best bid, best ask and their midpoint. */
+export function topOfBook(b: Book): { bid: number | null; ask: number | null; mid: number | null } {
+  const bid = b.bids[0]?.price ?? null, ask = b.asks[0]?.price ?? null;
+  return { bid, ask, mid: bid !== null && ask !== null ? (bid + ask) / 2 : null };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let last = 0;
 

@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ALERT, COSTS } from "./costs.js";
-import { paperResult } from "./paper.js";
+import { paperResult, reversePaper, alertPremium } from "./paper.js";
 import type { Alert, Snapshot, TokenRow } from "./types.js";
 
 const isLiquid = (t: TokenRow) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect") && !t.flags.includes("stablecoin");
@@ -20,15 +20,21 @@ export function buildAlerts(s: Snapshot): Alert[] {
   const out: Alert[] = [];
   for (const t of s.tokens) {
     if (!isLiquid(t)) continue;
-    const p = t.premiums.find((x) => x.exchange === "upbit" && x.vs === "onchain" && x.basis === "usdt_upbit");
+    const native = t.flags.includes("native_elsewhere") ? `; Coingecko lists the native chain as ${t.native_platform ?? "another chain"}, check Upbit's network` : "";
+    const p = alertPremium(t, s.generated_at);
     if (p && Math.abs(p.pct) >= ALERT.premium_abs_pct) {
       out.push({ kind: "premium", coin_id: t.coin_id, symbol: t.symbol, exchange: "upbit", value_pct: p.pct, as_of: s.generated_at,
-        text: `${t.symbol} trades ${p.pct >= 0 ? "above" : "below"} its Solana price on Upbit by ${Math.abs(p.pct).toFixed(2)}% on the USDT basis (pool reserve $${Math.round(t.onchain?.pool_reserve_usd ?? 0).toLocaleString()}${t.flags.includes("native_elsewhere") ? `; native to ${t.native_platform ?? "another chain"}, check Upbit's deposit network` : ""})`, flags: t.flags });
+        text: `${t.symbol} trades ${p.pct >= 0 ? "above" : "below"} its Solana price on Upbit by ${Math.abs(p.pct).toFixed(2)}% (${p.note}; pool reserve $${Math.round(t.onchain?.pool_reserve_usd ?? 0).toLocaleString()}${native})`, flags: t.flags });
     }
     const net = paperNetPct(s, t);
     if (net !== null && net >= 0) {
       out.push({ kind: "net", coin_id: t.coin_id, symbol: t.symbol, exchange: "upbit", value_pct: net, as_of: s.generated_at,
         text: `${t.symbol}: a $${ALERT.size_usd.toLocaleString()} buy on Solana, sold into the Upbit bids and swapped to USDT at the asks, shows +${net.toFixed(2)}% on paper after ${COSTS.total_pct.toFixed(2)}% taker fees`, flags: t.flags });
+    }
+    const rev = reversePaper(t).net;
+    if (rev !== null && rev >= 0) {
+      out.push({ kind: "net", coin_id: t.coin_id, symbol: t.symbol, exchange: "upbit", value_pct: rev, as_of: s.generated_at,
+        text: `${t.symbol}: $${ALERT.size_usd.toLocaleString()} USDT sold for KRW on Upbit, the token bought at the asks and sold on Solana via Jupiter, shows +${rev.toFixed(2)}% on paper after ${COSTS.total_pct.toFixed(2)}% taker fees`, flags: t.flags });
     }
   }
   out.sort((a, b) => Math.abs(b.value_pct) - Math.abs(a.value_pct));
