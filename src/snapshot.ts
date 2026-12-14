@@ -27,8 +27,7 @@ function loadDotenv(path = ".env") {
 
 const WSOL = "So11111111111111111111111111111111111111112";
 const STABLE_IDS = new Set(["tether", "usd-coin", "usd1-wlfi", "paypal-usd", "global-dollar", "ethena-usde", "usds", "euro-coin", "first-digital-usd", "dai", "usdd", "frax"]);
-const THIN_LIQUIDITY_USD = 100_000;
-const MISMATCH_PCT = 30;
+import { THIN_LIQUIDITY_USD, MISMATCH_PCT, PRICE_DISAGREE_PCT, referenceVsGlobalPct } from "./rules.js";
 
 import { pct, round, premiumPct } from "./premium.js";
 
@@ -158,6 +157,9 @@ async function main() {
     if (!oc || oc.price_usd === null) flags.add("no_onchain");
     else if ((oc.pool_reserve_usd ?? 0) < THIN_LIQUIDITY_USD) flags.add("thin_liquidity");
     if (premiums.some((p) => p.vs === "onchain" && p.basis === "fx" && Math.abs(p.pct) > MISMATCH_PCT)) flags.add("mismatch_suspect");
+    // The reference pool must agree with Coingecko's global price for the coin, or its price is not fair.
+    const vsGlobal = referenceVsGlobalPct(oc?.price_usd, g?.usd);
+    if (vsGlobal !== null && Math.abs(vsGlobal) > PRICE_DISAGREE_PCT && !flags.has("mismatch_suspect")) flags.add("price_disagrees");
     // A coin also issued on other chains whose native chain is not Solana: Upbit most likely credits
     // deposits on the native chain, so a Solana-side buy may not be deliverable.
     const otherChains = otherChainsOf(id);
@@ -168,7 +170,7 @@ async function main() {
     let impact: SizeImpact[] = [];
     let fresh: FreshPremium | null = null;
     let reverse: ReverseLeg | null = null;
-    if (oc?.price_usd && oc.decimals !== null && !flags.has("thin_liquidity") && !flags.has("mismatch_suspect") && !flags.has("stablecoin")) {
+    if (oc?.price_usd && oc.decimals !== null && !flags.has("thin_liquidity") && !flags.has("mismatch_suspect") && !flags.has("price_disagrees") && !flags.has("stablecoin")) {
       try {
         const up = qs.find((x) => x.exchange === "upbit");
         const market = up ? `KRW-${up.base.toUpperCase()}` : null;

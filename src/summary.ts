@@ -2,6 +2,7 @@
 // committed data: npm run summary [path/to/latest.json]
 import { readFileSync } from "node:fs";
 import { paperResult, reversePaper, alertPremium } from "./paper.js";
+import { isReference } from "./rules.js";
 import { ALERT } from "./costs.js";
 import type { Snapshot, TokenRow } from "./types.js";
 
@@ -12,7 +13,7 @@ const prem = (t: TokenRow, basis: "fx" | "usdt_upbit") => t.premiums.find((p) =>
 const r2 = (x: number | null) => (x === null ? "n/a" : (Math.round(x * 100) / 100).toFixed(2));
 
 const upbitRows = s.tokens.filter((t) => !t.flags.includes("stablecoin") && prem(t, "fx") !== null && prem(t, "usdt_upbit") !== null);
-const pooled = upbitRows.filter((t) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect"));
+const pooled = upbitRows.filter(isReference);
 const kr = s.tokens.flatMap((t) => t.quotes);
 const paper = pooled.map((t) => paperResult(t, ALERT.size_usd));
 

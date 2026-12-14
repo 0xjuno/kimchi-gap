@@ -9,7 +9,7 @@ import { ALERT, COSTS } from "./costs.js";
 import { paperResult, reversePaper, alertPremium } from "./paper.js";
 import type { Alert, Snapshot, TokenRow } from "./types.js";
 
-const isLiquid = (t: TokenRow) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect") && !t.flags.includes("stablecoin");
+import { isLiquid } from "./rules.js";
 
 /** Paper result for the alert size; null when there is no deliverable, fresh, fully filled number (see paper.ts). */
 export function paperNetPct(_s: Snapshot, t: TokenRow, size = ALERT.size_usd): number | null {

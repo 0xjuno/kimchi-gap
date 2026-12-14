@@ -93,6 +93,7 @@ export type Flag =
   | "thin_liquidity"
   | "no_onchain"
   | "mismatch_suspect"
+  | "price_disagrees"
   | "upbit_warning"
   | "upbit_caution"
   | "bithumb_deposit_off"

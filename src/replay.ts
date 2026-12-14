@@ -48,7 +48,7 @@ async function upbitHourly(market: string, toIso: string, count: number): Promis
 }
 
 export interface ReplayPoint { t: number; hours_from_notice: number; onchain_usd: number | null; onchain_vol_usd: number | null; upbit_krw: number | null; upbit_krw_volume: number | null; usdt_krw: number | null; premium_usdt_basis_pct: number | null }
-export interface ReplaySeries { coin_id: string; symbol: string; name: string; notice_title: string; notice_at: string; pool: { address: string; name: string; dex: string }; points: ReplayPoint[]; summary: { first_premium_pct: number | null; max_premium_pct: number | null; hours_to_under_1pct: number | null; premium_at_72h_pct: number | null }; sources: string[] }
+export interface ReplaySeries { coin_id: string; symbol: string; name: string; notice_title: string; notice_at: string; pool: { address: string; name: string; dex: string }; flags?: string[]; points: ReplayPoint[]; summary: { first_premium_pct: number | null; max_premium_pct: number | null; hours_to_under_1pct: number | null; premium_at_72h_pct: number | null }; sources: string[] }
 
 async function main() {
   const outDir = process.env.SNAPSHOT_DIR ?? "web/public/data";
@@ -95,7 +95,7 @@ async function main() {
     const pool = t.onchain!.top_pool!;
     let onchain: Map<number, { c: number; v: number }>;
     try {
-      const rows = await fetchPoolOhlcv(cg, pool.address, "hour", { aggregate: 1, before: endSec + 3600, limit: HOURS * 2 + 2, currency: "usd" });
+      const rows = await fetchPoolOhlcv(cg, pool.address, "hour", { aggregate: 1, before: endSec + 3600, limit: HOURS * 2 + 2, currency: "usd", token: t.mint });
       onchain = new Map(rows.map((r) => [r.t, { c: r.c, v: r.v }]));
     } catch (e) { log(`${t.symbol}: pool ohlcv failed ${String(e)}`); continue; }
     const toIso = new Date((endSec + 3600) * 1000).toISOString();
@@ -117,7 +117,7 @@ async function main() {
     const at72 = withPrem.filter((p) => p.hours_from_notice <= HOURS).at(-1)?.premium_usdt_basis_pct ?? null;
     series.push({
       coin_id: t.coin_id, symbol: t.symbol, name: t.name, notice_title: n.title, notice_at: n.first_listed_at,
-      pool: { address: pool.address, name: pool.name, dex: pool.dex }, points,
+      pool: { address: pool.address, name: pool.name, dex: pool.dex }, flags: t.flags.filter((f) => f !== "cg_anomaly"), points,
       summary: { first_premium_pct: first, max_premium_pct: max, hours_to_under_1pct: under1 ? under1.hours_from_notice : null, premium_at_72h_pct: at72 },
       sources: [
         cg.hasKey ? `Coingecko onchain pools/${pool.address}/ohlcv/hour` : `GeckoTerminal public pools/${pool.address}/ohlcv/hour (keyless stand-in)`,

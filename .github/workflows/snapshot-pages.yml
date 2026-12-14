@@ -33,7 +33,7 @@ jobs:
       - name: Build snapshot (Coingecko key from repository secrets, never in the repo)
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          COINGECKO_API_TIER: ${{ vars.COINGECKO_API_TIER || 'pro' }}
+          COINGECKO_API_TIER: ${{ vars.COINGECKO_API_TIER || 'demo' }}
           SNAPSHOT_DIR: web/public/data
           # previous rolling history comes from the live site, since each deploy replaces the files
           HISTORY_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/history.json
@@ -47,7 +47,7 @@ jobs:
         continue-on-error: true
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          COINGECKO_API_TIER: ${{ vars.COINGECKO_API_TIER || 'pro' }}
+          COINGECKO_API_TIER: ${{ vars.COINGECKO_API_TIER || 'demo' }}
           SNAPSHOT_DIR: web/public/data
         run: npm run replay
       - name: Build site

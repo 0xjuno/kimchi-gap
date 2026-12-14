@@ -130,12 +130,14 @@ export async function fetchOnchainQuotes(cg: CoingeckoClient, mints: string[]): 
 export interface OhlcvRow { t: number; o: number; h: number; l: number; c: number; v: number }
 
 /** Pool OHLCV. timeframe: day | hour | minute; aggregate e.g. 1, 4, 12 for hour. before is unix seconds. */
-export async function fetchPoolOhlcv(cg: CoingeckoClient, pool: string, timeframe: "day" | "hour" | "minute", opts: { aggregate?: number; before?: number; limit?: number; currency?: "usd" | "token" } = {}): Promise<OhlcvRow[]> {
+export async function fetchPoolOhlcv(cg: CoingeckoClient, pool: string, timeframe: "day" | "hour" | "minute", opts: { aggregate?: number; before?: number; limit?: number; currency?: "usd" | "token"; token?: string } = {}): Promise<OhlcvRow[]> {
   const q = new URLSearchParams();
   if (opts.aggregate) q.set("aggregate", String(opts.aggregate));
   if (opts.before) q.set("before_timestamp", String(opts.before));
   q.set("limit", String(opts.limit ?? 1000));
   q.set("currency", opts.currency ?? "usd");
+  // Name the token: without it the API charts the pool's base token, which is wrong for a SOL / XYZ pool.
+  if (opts.token) q.set("token", opts.token);
   type R = { data?: { attributes?: { ohlcv_list?: number[][] } } };
   const d = cg.hasKey
     ? await cg.get<R>(`/onchain/networks/solana/pools/${pool}/ohlcv/${timeframe}`, Object.fromEntries(q))

@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import type { Snapshot } from "./types.js";
 import { COSTS } from "./costs.js";
+import { PRICE_DISAGREE_PCT, referenceVsGlobalPct } from "./rules.js";
 
 const path = process.argv[2] ?? "web/public/data/latest.json";
 const s = JSON.parse(readFileSync(path, "utf8")) as Snapshot;
@@ -49,6 +50,8 @@ for (const t of s.tokens) {
   }
   const big = t.premiums.some((p) => p.vs === "onchain" && p.basis === "fx" && Math.abs(p.pct) > 30);
   if (big !== t.flags.includes("mismatch_suspect")) problems.push(`${t.symbol}: mismatch flag inconsistent`);
+  const vg = referenceVsGlobalPct(t.onchain?.price_usd, t.global_usd);
+  if ((vg !== null && Math.abs(vg) > PRICE_DISAGREE_PCT && !big) !== t.flags.includes("price_disagrees")) problems.push(`${t.symbol}: price_disagrees flag inconsistent (reference vs global ${vg?.toFixed(2)}%)`);
   if (t.quotes.some((q) => q.is_anomaly) !== t.flags.includes("cg_anomaly")) problems.push(`${t.symbol}: cg_anomaly flag inconsistent`);
   if (((t.other_chains?.length ?? 0) > 0 && t.native_platform !== "solana") !== t.flags.includes("native_elsewhere")) problems.push(`${t.symbol}: native_elsewhere flag inconsistent with other_chains and native_platform`);
   for (const i of t.impact) {

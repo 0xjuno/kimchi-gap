@@ -5,6 +5,7 @@ import { fmtKrw, fmtUsd, fmtUsdCompact, fmtPct, fmtTime, ageSeconds, fmtAge, sho
 import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAULT_RPC, type Holding } from "./wallet";
 import { mountReplay } from "./replay";
 import { paperResult, reversePaper, alertPremium } from "../../src/paper";
+import { isReference, isLiquid } from "../../src/rules";
 import { COSTS, ALERT } from "../../src/costs";
 import type { Alert } from "../../src/types";
 let alertsData: { generated_at: string; alerts: Alert[] } | null = null;
@@ -47,6 +48,7 @@ const FLAG_TEXT: Record<Flag, { label: string; title: string; level: "info" | "w
   thin_liquidity: { label: "thin pool", title: "The chosen Solana pool holds under $100k. The onchain price is easy to move; do not read the premium as capturable.", level: "warn" },
   no_onchain: { label: "no onchain price", title: "Coingecko lists a Solana address for this coin but no priced pool was found.", level: "warn" },
   mismatch_suspect: { label: "mismatch?", title: "Premium beyond 30% on the FX basis. Usually a symbol collision or a dead bridged pool, not a real gap. Excluded from ranking.", level: "bad" },
+  price_disagrees: { label: "pool price off", title: "The chosen Solana pool's price is more than 5% away from Coingecko's global price for this coin, so it is not a fair reference (fake reserve, stale pool or wrong pair). Excluded from ranking, headline and alerts.", level: "bad" },
   upbit_warning: { label: "Upbit warning", title: "Upbit market_event.warning is on (investment warning designation).", level: "bad" },
   upbit_caution: { label: "Upbit caution", title: "Upbit market_event.caution flags are on (price spike, volume spike, deposit surge, concentration or global price gap).", level: "warn" },
   bithumb_deposit_off: { label: "Bithumb deposit off", title: "Bithumb reports deposits for this asset are suspended. A premium you cannot deliver into is not capturable.", level: "bad" },
@@ -75,7 +77,7 @@ function premiumOf(t: TokenRow, exchange: ExchangeId | "any", basis: Basis, vs: 
 function rowsFor(s: Snapshot): TokenRow[] {
   let rows = s.tokens.slice();
   if (view.hideStable) rows = rows.filter((t) => !t.flags.includes("stablecoin"));
-  if (view.liquidOnly) rows = rows.filter((t) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect"));
+  if (view.liquidOnly) rows = rows.filter(isReference);
   if (view.exchange !== "any") rows = rows.filter((t) => t.quotes.some((q) => q.exchange === view.exchange));
   if (view.q) { const q = view.q.toLowerCase(); rows = rows.filter((t) => t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || t.coin_id.includes(q)); }
   const key = (t: TokenRow): number => {
@@ -114,7 +116,7 @@ function render(s: Snapshot) {
   ));
 
   // Headline: the three numbers that answer "is there anything to look at right now?"
-  const liquid = s.tokens.filter((t) => !t.flags.includes("thin_liquidity") && !t.flags.includes("no_onchain") && !t.flags.includes("mismatch_suspect") && !t.flags.includes("stablecoin") && premiumOf(t, "upbit", "usdt_upbit", "onchain"));
+  const liquid = s.tokens.filter((t) => isLiquid(t) && premiumOf(t, "upbit", "usdt_upbit", "onchain"));
   const med = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : null; };
   const medFx = med(liquid.map((t) => premiumOf(t, "upbit", "fx", "onchain")?.pct).filter((x): x is number => x !== undefined && x !== null));
   const medUsdt = med(liquid.map((t) => premiumOf(t, "upbit", "usdt_upbit", "onchain")!.pct));
@@ -201,7 +203,7 @@ function renderTable(s: Snapshot) {
     const bt = t.quotes.find((q) => q.exchange === "bithumb");
     const p = premiumOf(t, view.exchange, view.basis, view.vs);
     const cmp = view.vs === "onchain" ? t.onchain?.price_usd ?? null : t.global_usd;
-    const tr = el("tr", { class: (t.flags.includes("mismatch_suspect") || t.flags.includes("thin_liquidity") ? "dim " : "") + (view.selected === t.coin_id ? "sel" : "") });
+    const tr = el("tr", { class: (!isReference(t) ? "dim " : "") + (view.selected === t.coin_id ? "sel" : "") });
     tr.append(el("td", { class: "l" }, el("span", { class: "sym" }, t.symbol), el("span", { class: "name" }, t.name), el("span", { class: "mint" }, shortAddr(t.mint, 6))));
     tr.append(cellQuote(up), cellQuote(bt));
     tr.append(el("td", {}, fmtUsd(cmp), el("span", { class: "sub" }, view.vs === "onchain" ? (t.onchain?.top_pool ? `${t.onchain.top_pool.dex} ${t.onchain.top_pool.name}` : "no pool") : "simple/price")));
