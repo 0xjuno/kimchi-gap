@@ -185,6 +185,7 @@ async function main() {
               const tb = books.get(market), ub = books.get("KRW-USDT");
               if (tb && ub) {
                 row.korea = koreaLeg(q.size_usd, q.out_tokens, tb, ub, COSTS.cex_taker_pct, q.as_of);
+                if (size === ALERT.size_usd) row.korea.levels = { token_bids: tb.bids, usdt_asks: ub.asks };
                 const tt = topOfBook(tb), tu = topOfBook(ub);
                 // Same-moment premium from the smallest size: book mids against the Jupiter buy price, seconds apart.
                 if (!fresh && size === IMPACT_SIZES_USD[0] && tt.mid && tu.mid && tt.bid && tt.ask) {

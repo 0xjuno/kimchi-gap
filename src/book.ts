@@ -57,6 +57,8 @@ export interface KoreaLeg {
   complete: boolean;
   /** USDT back over USDC in, after taker fees on both Korean trades, percent. Null when incomplete. */
   net_pct: number | null;
+  /** The book levels this leg walked (kept at the alert size so the checker can walk them again). */
+  levels?: { token_bids: Level[]; usdt_asks: Level[] };
 }
 
 /** Korean leg for a buy of `sizeUsd` USDC that returned `tokens` on Solana. feePct is per trade. */

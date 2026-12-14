@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import type { Snapshot } from "./types.js";
 import { COSTS } from "./costs.js";
+import { koreaLeg } from "./book.js";
 import { PRICE_DISAGREE_PCT, referenceVsGlobalPct } from "./rules.js";
 
 const path = process.argv[2] ?? "web/public/data/latest.json";
@@ -23,6 +24,7 @@ if (s.basis.fx_krw_per_usd && s.basis.usdt_krw_upbit) {
 
 let recomputed = 0;
 let koreaChecked = 0;
+let walked = 0;
 for (const t of s.tokens) {
   if (!t.mint || t.mint.length < 32) problems.push(`${t.symbol}: bad mint ${t.mint}`);
   if (!t.quotes.length) problems.push(`${t.symbol}: no quotes`);
@@ -61,6 +63,12 @@ for (const t of s.tokens) {
     if (k.complete !== (k.net_pct !== null)) problems.push(`${t.symbol} $${i.size_usd}: net_pct present ${k.net_pct !== null} but complete ${k.complete}`);
     if (k.net_pct !== null && Math.abs((k.usdt_received / i.size_usd - 1) * 100 - k.net_pct) > 0.011) problems.push(`${t.symbol} $${i.size_usd}: net_pct ${k.net_pct} is not usdt_received over size`);
     if (k.sell_avg_krw && k.complete && Math.abs(k.krw_received / (1 - COSTS.cex_taker_pct / 100) - i.out_tokens * k.sell_avg_krw) > 1e-6 * k.krw_received) problems.push(`${t.symbol} $${i.size_usd}: KRW received is not tokens × average bid less the fee`);
+    if (k.levels) {
+      // Walk the stored levels again: the published result must follow from the books it quotes.
+      const again = koreaLeg(i.size_usd, i.out_tokens, { market: "", as_of: k.book_as_of, bids: k.levels.token_bids, asks: [] }, { market: "KRW-USDT", as_of: k.book_as_of, bids: [], asks: k.levels.usdt_asks }, COSTS.cex_taker_pct, i.as_of);
+      if (again.complete !== k.complete || Math.abs(again.usdt_received - k.usdt_received) > 1e-6 * Math.max(1, k.usdt_received)) problems.push(`${t.symbol} $${i.size_usd}: walking the stored book levels gives ${again.usdt_received.toFixed(4)} USDT, stored ${k.usdt_received.toFixed(4)}`);
+      walked++;
+    }
     koreaChecked++;
   }
   const f = t.fresh;
@@ -83,6 +91,6 @@ const counts = { tokens: s.tokens.length, with_onchain: s.tokens.filter((t) => !
 if (counts.tokens !== s.counts.solana_tokens || counts.with_onchain !== s.counts.with_onchain || counts.cg_anomaly !== s.counts.cg_anomaly) problems.push(`counts mismatch ${JSON.stringify(counts)} vs ${JSON.stringify(s.counts)}`);
 for (const src of s.sources) if (!src.ok) console.error(`note: source not ok: ${src.name} ${src.note ?? ""}`);
 
-console.log(`${path}: tokens ${s.tokens.length}, premiums recomputed ${recomputed}, Korean legs checked ${koreaChecked}, problems ${problems.length}`);
+console.log(`${path}: tokens ${s.tokens.length}, premiums recomputed ${recomputed}, Korean legs checked ${koreaChecked}, book walks repeated ${walked}, problems ${problems.length}`);
 for (const p of problems) console.log(`  - ${p}`);
 process.exit(problems.length ? 1 : 0);
