@@ -418,7 +418,7 @@ function renderHoldings(s: Snapshot) {
   host.replaceChildren(
     el("div", { class: "section-title" }, "Sell where?"),
     el("div", { class: "section-head" }, "Holding a token that trades in Korea? See which side pays more for your amount, right now."),
-    el("div", { class: "k" }, "Your holdings in Korea. Paste any Solana address or connect a wallet (read-only, public key only). Balances via the Jupiter balances API with Solana JSON-RPC as fallback, priced with this snapshot."),
+    el("div", { class: "k" }, "Your holdings in Korea. Paste any Solana address or connect a wallet (read-only, public key only). Balances via the Jupiter balances API with Solana JSON-RPC as fallback, priced with this snapshot. ", el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), " (KRW markets, Solana mints, onchain prices)."),
     el("div", { class: "row" }, input, go, conn, msg),
     sellPanel(s),
   );
