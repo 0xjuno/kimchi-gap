@@ -150,7 +150,7 @@ function render(s: Snapshot) {
   // Three numbers that answer "is there anything here right now?"
   const kpi = (label: string, big: string, note: string) => el("div", { class: "kpi" }, el("div", { class: "kl" }, label), el("div", { class: "kv" }, big), el("div", { class: "kn" }, note));
   app.append(el("section", { class: "kpis" },
-    kpi(`Median premium, ${liquid.length} tokens with a $100k+ pool`, `${fmtPct(medFx)} → ${fmtPct(medUsdt)}`, "On FX, then on Upbit's own USDT. The anomaly is mostly the dollar."),
+    kpi(`Median Upbit premium, ${liquid.length} tokens with a fair $100k+ pool`, `${fmtPct(medFx)} → ${fmtPct(medUsdt)}`, "On FX, then on Upbit's own USDT. The anomaly is mostly the dollar."),
     kpi(`Beyond ±${ALERT.premium_abs_pct}% right now`, `${beyond} of ${same.length}`, "Same-moment premium: Upbit book mid against a Jupiter round trip, seconds apart."),
     kpi(`Positive at $${ALERT.size_usd.toLocaleString()} after fees`, `${positive.length} of ${counted.length}`, `Either direction, Jupiter quote and live Upbit books, ${COSTS.cex_taker_pct}% taker on each Upbit trade.`)));
 
