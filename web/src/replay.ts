@@ -56,7 +56,7 @@ export async function mountReplay(host: HTMLElement, baseUrl: string) {
     const notes = (s.flags ?? []).filter((f) => FLAGS[f]).map((f) => FLAGS[f]);
     if (notes.length) summary.append(el("div", { class: "warnline" }, `Caution for ${s.symbol}: ${notes.join("; ")}.`));
     const gt = s.sources.some((x) => /GeckoTerminal/.test(x));
-    sources.replaceChildren(gt ? el("span", {}, "On-chain data provided by ", el("a", { href: "https://www.geckoterminal.com", target: "_blank", rel: "noopener" }, "GeckoTerminal"), " | ") : el("span", {}, el("a", { href: "https://www.coingecko.com/en/api/", target: "_blank", rel: "noopener" }, "Powered by Coingecko API"), " | "), `Sources: ${s.sources.join(" | ")} | premium = (Upbit KRW close ÷ Upbit KRW-USDT close) over the Solana pool hourly close, USD. Hours before the notice have no KRW price, so the premium starts at listing.`);
+    sources.replaceChildren(gt ? el("span", {}, el("a", { href: "https://www.coingecko.com/en/api/", target: "_blank", rel: "noopener" }, "Powered by Coingecko API"), " | On-chain data provided by ", el("a", { href: "https://www.geckoterminal.com", target: "_blank", rel: "noopener" }, "GeckoTerminal"), " | ") : el("span", {}, el("a", { href: "https://www.coingecko.com/en/api/", target: "_blank", rel: "noopener" }, "Powered by Coingecko API"), " | "), `Sources: ${s.sources.join(" | ")} | premium = (Upbit KRW close ÷ Upbit KRW-USDT close) over the Solana pool hourly close, USD. Hours before the notice have no KRW price, so the premium starts at listing.`);
     chart?.destroy();
     chart = new Chart(canvas, {
       type: "line",

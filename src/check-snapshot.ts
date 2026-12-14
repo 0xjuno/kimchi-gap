@@ -4,7 +4,7 @@
 // Usage: tsx src/check-snapshot.ts [path/to/latest.json]
 import { readFileSync } from "node:fs";
 import type { Snapshot } from "./types.js";
-import { COSTS } from "./costs.js";
+import { COSTS, ALERT } from "./costs.js";
 import { koreaLeg } from "./book.js";
 import { PRICE_DISAGREE_PCT, referenceVsGlobalPct } from "./rules.js";
 
@@ -63,6 +63,7 @@ for (const t of s.tokens) {
     if (k.complete !== (k.net_pct !== null)) problems.push(`${t.symbol} $${i.size_usd}: net_pct present ${k.net_pct !== null} but complete ${k.complete}`);
     if (k.net_pct !== null && Math.abs((k.usdt_received / i.size_usd - 1) * 100 - k.net_pct) > 0.011) problems.push(`${t.symbol} $${i.size_usd}: net_pct ${k.net_pct} is not usdt_received over size`);
     if (k.sell_avg_krw && k.complete && Math.abs(k.krw_received / (1 - COSTS.cex_taker_pct / 100) - i.out_tokens * k.sell_avg_krw) > 1e-6 * k.krw_received) problems.push(`${t.symbol} $${i.size_usd}: KRW received is not tokens × average bid less the fee`);
+    if (i.size_usd === ALERT.size_usd && k.complete && !k.levels) problems.push(`${t.symbol} $${i.size_usd}: counted leg without stored book levels, cannot be walked again`);
     if (k.levels) {
       // Walk the stored levels again: the published result must follow from the books it quotes.
       const again = koreaLeg(i.size_usd, i.out_tokens, { market: "", as_of: k.book_as_of, bids: k.levels.token_bids, asks: [] }, { market: "KRW-USDT", as_of: k.book_as_of, bids: [], asks: k.levels.usdt_asks }, COSTS.cex_taker_pct, i.as_of);

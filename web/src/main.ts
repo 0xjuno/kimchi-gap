@@ -418,7 +418,7 @@ function renderHoldings(s: Snapshot) {
   host.replaceChildren(
     el("div", { class: "section-title" }, "Sell where?"),
     el("div", { class: "section-head" }, "Holding a token that trades in Korea? See which side pays more for your amount, right now."),
-    el("div", { class: "k" }, "Your holdings in Korea. Paste any Solana address or connect a wallet (read-only, public key only). Balances via the Jupiter balances API with Solana JSON-RPC as fallback, priced with this snapshot. ", el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), " (KRW markets, Solana mints, onchain prices)."),
+    el("div", { class: "k" }, "Your holdings in Korea. Paste any Solana address or connect a wallet (read-only, public key only). Balances via the Jupiter balances API with Solana JSON-RPC as fallback, priced with this snapshot. ", el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), " (KRW markets and Solana mints)", s.tokens.find((t) => t.onchain)?.onchain?.source === "coingecko-onchain" ? " and onchain prices." : el("span", {}, "; on-chain data provided by ", el("a", { href: "https://www.geckoterminal.com", target: "_blank", rel: "noopener" }, "GeckoTerminal"), ".")),
     el("div", { class: "row" }, input, go, conn, msg),
     sellPanel(s),
   );
@@ -451,7 +451,7 @@ function renderHoldings(s: Snapshot) {
     tb.append(tr);
   }
   table.append(tb);
-  host.append(table, el("div", { class: "msg", style: "margin-top:6px" }, `${matched.length} of ${holdings.rows.length} balances have a KRW market (${others} do not) | matched value onchain ${fmtUsd(totalUsd)} | prices from snapshot ${fmtTime(s.generated_at)}`, " | ", el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), " (KRW markets, Solana mints, onchain prices)"));
+  host.append(table, el("div", { class: "msg", style: "margin-top:6px" }, `${matched.length} of ${holdings.rows.length} balances have a KRW market (${others} do not) | matched value onchain ${fmtUsd(totalUsd)} | prices from snapshot ${fmtTime(s.generated_at)}`, " | ", el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), " (KRW markets, Solana mints)"));
 }
 
 // Sell where? Live Upbit books and a live Jupiter quote for the same amount, seconds apart.

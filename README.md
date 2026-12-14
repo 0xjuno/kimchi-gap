@@ -36,7 +36,7 @@ flowchart LR
   Q --> B[Upbit order books<br/>token and KRW-USDT, both sides]
   B --> D[(latest.json, history.json<br/>alerts.json, alerts.xml)]
   J --> D
-  D --> C[snapshot:check<br/>recomputes every premium and Korean leg]
+  D --> C[snapshot:check<br/>recomputes premiums, walks stored books again]
   D --> W[static board<br/>GitHub Pages]
 ```
 
@@ -130,7 +130,7 @@ One minute, on the committed snapshot (the numbers in this README):
 ```
 npm ci
 npm test                    # unit tests: premium arithmetic, order book walks, paper-result gates, pool and flag rules, alerts, notice parsing
-npm run snapshot:check      # recomputes every premium, Korean leg and flag from the raw fields, exits non-zero on any mismatch
+npm run snapshot:check      # recomputes every premium, walks the stored $10k book levels again, checks the pool, anomaly and native-chain flags against their inputs; exits non-zero on any mismatch
 npm run summary             # the headline numbers quoted in this README
 npm run dev                 # http://localhost:5173
 ```
