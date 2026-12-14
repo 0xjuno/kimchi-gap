@@ -114,3 +114,15 @@ footer.sources a { overflow-wrap: anywhere; word-break: break-all; }
   table.board { display: block; overflow-x: auto; }
   header.top .meta { margin-left: 0; text-align: left; }
 }
+
+button.small { padding: 3px 9px; font-size: 12px; }
+.sellwhere { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sellwhere select, .sellwhere input.amt { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: 13px var(--mono); }
+.sellwhere input.amt { width: 140px; flex: 0 0 auto; min-width: 0; }
+.sellwhere .unit { color: var(--muted); font-family: var(--mono); }
+.sellwhere .sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 10px 0; }
+.sellwhere .side { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.sellwhere .side.win { border-color: var(--pos); }
+.sellwhere .side .v { font: 700 22px var(--mono); margin: 4px 0; }
+.sellwhere .side .s, .sellwhere .s { color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; }
+.sellwhere .verdict { font-weight: 600; margin-bottom: 6px; }

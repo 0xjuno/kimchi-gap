@@ -93,3 +93,17 @@ test("alertPremium: a wide Solana round trip raises no premium alert", () => {
   assert.equal(alertPremium(row({ fresh: { ...f, roundtrip_spread_pct: 13.5 } }), "2026-12-13T03:00:00Z"), null);
   assert.equal(alertPremium(row({ fresh: { ...f, gap_s: 300 } }), "2026-12-13T03:00:00Z"), null);
 });
+
+import { koreaSale, compareSales } from "./sellwhere.js";
+test("sell where: Korea walks the bids then buys USDT at the asks, after fees, and compares with the Solana quote", () => {
+  const tb = { market: "KRW-X", as_of: "2026-12-14T00:00:00Z", bids: [{ price: 1400, size: 5 }, { price: 1390, size: 10 }], asks: [] };
+  const ub = { market: "KRW-USDT", as_of: "2026-12-14T00:00:00Z", bids: [], asks: [{ price: 1400, size: 100 }] };
+  const k = koreaSale(10, tb, ub, 0.05);
+  // 5 x 1400 + 5 x 1390 = 13,950 KRW, less 0.05%; at 1,400 KRW per USDT, less 0.05%
+  const expect = (13950 * 0.9995) / 1400 * 0.9995;
+  assert.ok(Math.abs(k.usdt - expect) < 1e-9);
+  assert.equal(k.complete, true);
+  const c = compareSales(10, k, { usdc: 10, route: "r", as_of: "t" });
+  assert.equal(c.better, expect >= 10 ? "korea" : "solana");
+  assert.equal(compareSales(100, koreaSale(100, tb, ub, 0.05), { usdc: 99, route: "r", as_of: "t" }).korea_edge_pct, null); // book too thin
+});

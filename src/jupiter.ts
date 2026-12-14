@@ -23,7 +23,8 @@ async function quoteOnce(outputMint: string, amountUsdc: number, inputMint = USD
     const wait = 1100 - (Date.now() - last);
     if (wait > 0) await sleep(wait);
     last = Date.now();
-    const res = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "kimchi-gap/0.1" } });
+    // In a browser a custom header would force a CORS preflight; the plain GET is allowed from any origin.
+    const res = await fetch(url, { headers: typeof window === "undefined" ? { Accept: "application/json", "User-Agent": "kimchi-gap/0.1" } : { Accept: "application/json" } });
     if (res.status === 429 || res.status >= 500) { await sleep(res.status === 429 ? 15_000 : 3_000); continue; }
     if (res.status === 400 || res.status === 404) return null; // no route for this size
     if (!res.ok) throw new Error(`jupiter ${res.status}`);

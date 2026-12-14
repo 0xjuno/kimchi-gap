@@ -6,6 +6,8 @@ import { fetchHoldings, connectWallet, injectedProvider, looksLikeAddress, DEFAU
 import { mountReplay } from "./replay";
 import { paperResult, reversePaper, alertPremium } from "../../src/paper";
 import { isReference, isLiquid } from "../../src/rules";
+import { sellWhere, type SellWhere } from "../../src/sellwhere";
+import { openSwap, USDC } from "./jupplugin";
 import { COSTS, ALERT } from "../../src/costs";
 import type { Alert } from "../../src/types";
 let alertsData: { generated_at: string; alerts: Alert[] } | null = null;
@@ -274,7 +276,12 @@ function renderDetail(s: Snapshot, t: TokenRow) {
     ["Top pool", oc?.top_pool ? `${oc.top_pool.dex} | ${oc.top_pool.name} | reserve ${fmtUsdCompact(oc.top_pool.reserve_usd)}` : "none"],
     ["Pool address", oc?.top_pool ? el("a", { href: `https://solscan.io/account/${oc.top_pool.address}`, target: "_blank", rel: "noopener" }, shortAddr(oc.top_pool.address, 8)) : "n/a"],
     ["Mint", el("a", { href: `https://solscan.io/token/${t.mint}`, target: "_blank", rel: "noopener" }, t.mint)],
-    ["Swap on Jupiter (opens in your wallet; this board never signs)", el("a", { href: `https://jup.ag/swap/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v-${t.mint}`, target: "_blank", rel: "noopener" }, `jup.ag USDC to ${t.symbol}`)],
+    ["Swap on Jupiter (you review and sign in your own wallet; this board never signs)", (() => {
+      const w = el("span", {});
+      const buy = el("button", { class: "ghost small" }, `Buy ${t.symbol}`); buy.addEventListener("click", () => openSwap(USDC, t.mint, 1000, 6).catch(() => window.open(`https://jup.ag/swap/${USDC}-${t.mint}`, "_blank")));
+      const sl = el("button", { class: "ghost small" }, `Sell ${t.symbol}`); sl.addEventListener("click", () => openSwap(t.mint, USDC).catch(() => window.open(`https://jup.ag/swap/${t.mint}-${USDC}`, "_blank")));
+      w.append(buy, " ", sl); return w;
+    })()],
     ["Source", `${oc?.source ?? "n/a"} | ${fmtTime(oc?.as_of)}`],
     ["Coingecko global (simple/price)", `${fmtUsd(t.global_usd)} | ${fmtKrw(t.global_krw)}`],
   ]));
@@ -356,6 +363,7 @@ function renderHoldings(s: Snapshot) {
   host.replaceChildren(
     el("div", { class: "k" }, "Your holdings in Korea. Paste any Solana address or connect a wallet (read-only, public key only). Balances via the Jupiter balances API with Solana JSON-RPC as fallback, priced with this snapshot."),
     el("div", { class: "row" }, input, go, conn, msg),
+    sellPanel(s),
   );
   if (!holdings.rows.length) return;
   const byMint = new Map(s.tokens.map((t) => [t.mint, t]));
@@ -363,7 +371,7 @@ function renderHoldings(s: Snapshot) {
   const others = holdings.rows.length - matched.length;
   if (!matched.length) { host.append(el("div", { class: "msg" }, `None of these ${holdings.rows.length} balances has a KRW market on Upbit or Bithumb in this snapshot.`)); return; }
   const table = el("table", { class: "board", style: "margin-top:8px" },
-    el("thead", {}, el("tr", {}, el("th", { class: "l" }, "Token"), el("th", {}, "Balance"), el("th", {}, "Value onchain (USD)"), el("th", {}, "Value in Korea (KRW)"), el("th", {}, "Same KRW as USD (USDT basis)"), el("th", {}, "Korea vs onchain (USDT basis)"), el("th", { class: "l" }, "Flags"))),
+    el("thead", {}, el("tr", {}, el("th", { class: "l" }, "Token"), el("th", {}, "Balance"), el("th", {}, "Value onchain (USD)"), el("th", {}, "Value in Korea (KRW)"), el("th", {}, "Same KRW as USD (USDT basis)"), el("th", {}, "Korea vs onchain (USDT basis)"), el("th", { class: "l" }, "Flags"), el("th", {}, ""))),
   );
   const tb = el("tbody");
   let totalUsd = 0;
@@ -380,10 +388,65 @@ function renderHoldings(s: Snapshot) {
       el("td", { class: p && p.pct >= 0 ? "pos" : "neg" }, fmtPct(p?.pct)), el("td", { class: "l" }, chips(t.flags)),
     );
     tr.addEventListener("click", () => { view.selected = t.coin_id; renderTable(s); renderDetail(s, t); });
+    const sw = el("button", { class: "ghost small" }, "Sell where?");
+    sw.addEventListener("click", (e) => { e.stopPropagation(); sell.coin = t.coin_id; sell.amount = String(+h.amount.toPrecision(8)); sell.result = null; runSell(s); });
+    tr.append(el("td", {}, up.exchange === "upbit" ? sw : el("span", { class: "sub" }, "no Upbit market")));
     tb.append(tr);
   }
   table.append(tb);
   host.append(table, el("div", { class: "msg", style: "margin-top:6px" }, `${matched.length} of ${holdings.rows.length} balances have a KRW market (${others} do not) | matched value onchain ${fmtUsd(totalUsd)} | prices from snapshot ${fmtTime(s.generated_at)}`));
+}
+
+// Sell where? Live Upbit books and a live Jupiter quote for the same amount, seconds apart.
+const sell: { coin: string; amount: string; result: SellWhere | null; busy: boolean; msg: string } = { coin: "", amount: "", result: null, busy: false, msg: "" };
+function sellable(s: Snapshot): TokenRow[] {
+  return s.tokens.filter((t) => isLiquid(t) && t.onchain?.decimals !== null && t.onchain?.decimals !== undefined && t.quotes.some((q) => q.exchange === "upbit"))
+    .sort((a, b) => (b.onchain?.pool_reserve_usd ?? 0) - (a.onchain?.pool_reserve_usd ?? 0));
+}
+async function runSell(s: Snapshot) {
+  const t = s.tokens.find((x) => x.coin_id === sell.coin);
+  const amt = Number(sell.amount.replace(/,/g, ""));
+  if (!t || !(amt > 0)) { sell.msg = "Pick a token and an amount."; renderHoldings(s); return; }
+  const up = t.quotes.find((q) => q.exchange === "upbit");
+  if (!up || t.onchain?.decimals === null || t.onchain?.decimals === undefined) { sell.msg = `${t.symbol} has no Upbit KRW market or no Solana decimals in this snapshot.`; renderHoldings(s); return; }
+  sell.busy = true; sell.msg = `reading the Upbit KRW-${up.base} and KRW-USDT books, then a Jupiter quote …`; renderHoldings(s);
+  try { sell.result = await sellWhere(`KRW-${up.base.toUpperCase()}`, t.mint, t.onchain.decimals, amt); sell.msg = ""; }
+  catch (e) { sell.result = null; sell.msg = `Could not read the books or the quote: ${String(e)}`; }
+  sell.busy = false; renderHoldings(s);
+  document.getElementById("sellwhere")?.scrollIntoView({ block: "nearest" });
+}
+function sellPanel(s: Snapshot): HTMLElement {
+  const list = sellable(s);
+  if (!sell.coin && list.length) sell.coin = list.find((t) => t.symbol === "JUP")?.coin_id ?? list[0].coin_id;
+  const t = s.tokens.find((x) => x.coin_id === sell.coin);
+  const sel = el("select", {});
+  for (const x of list) { const o = el("option", { value: x.coin_id }, `${x.symbol}  ${x.name}`); if (x.coin_id === sell.coin) o.setAttribute("selected", ""); sel.append(o); }
+  sel.addEventListener("change", () => { sell.coin = sel.value; sell.result = null; renderHoldings(s); });
+  const amt = el("input", { type: "text", inputmode: "decimal", placeholder: "amount", value: sell.amount, spellcheck: "false", class: "amt" });
+  amt.addEventListener("input", () => { sell.amount = amt.value; });
+  amt.addEventListener("keydown", (e) => { if (e.key === "Enter") runSell(s); });
+  const go = el("button", {}, sell.busy ? "Reading …" : "Compare now");
+  go.addEventListener("click", () => runSell(s));
+  const box = el("div", { class: "sellwhere", id: "sellwhere" },
+    el("div", { class: "k" }, "Sell where? The same amount sold into the Upbit KRW bids (then KRW to USDT at the asks, 0.05% taker each) against a Jupiter sale to USDC on Solana, both read live from this page."),
+    el("div", { class: "row" }, sel, amt, el("span", { class: "unit" }, t?.symbol ?? ""), go, el("span", { class: "msg" }, sell.msg)));
+  const r = sell.result;
+  if (r && t) {
+    const k = r.korea, so = r.solana;
+    const side = (title: string, big: string, sub: string, win: boolean) => el("div", { class: `side${win ? " win" : ""}` }, el("div", { class: "k" }, title), el("div", { class: "v" }, big), el("div", { class: "s" }, sub));
+    const kBig = k ? (k.complete ? `${fmtUsd(k.usdt)} USDT` : "book too thin") : "not read";
+    const kSub = k ? `avg ${fmtKrw(k.sell_avg_krw)} per ${t.symbol}, USDT at ${fmtKrw(k.usdt_avg_krw)} | book ${fmtTime(k.book_as_of)}` : "Upbit books could not be read";
+    const sBig = so ? `${fmtUsd(so.usdc)} USDC` : "no route";
+    const sSub = so ? `Jupiter: ${so.route} | ${fmtTime(so.as_of)}` : "Jupiter returned no route for this amount";
+    const verdict = r.korea_edge_pct === null ? "Not comparable at this amount." : r.better === "korea" ? `Korea pays ${fmtPct(r.korea_edge_pct)} more, before moving the tokens to Upbit.` : `Solana pays ${fmtPct(-r.korea_edge_pct)} more. Selling here also skips the transfer.`;
+    const swap = el("button", { class: "ghost" }, `Sell ${t.symbol} on Solana with Jupiter`);
+    swap.addEventListener("click", () => openSwap(t.mint, USDC, r.amount, t.onchain?.decimals ?? undefined).catch((e) => { sell.msg = String(e); renderHoldings(s); }));
+    box.append(el("div", { class: "sides" }, side(`Sell ${r.amount.toLocaleString("en-US", { maximumFractionDigits: 6 })} ${t.symbol} in Korea`, kBig, kSub, r.better === "korea"), side("Sell on Solana", sBig, sSub, r.better === "solana")),
+      el("div", { class: "verdict" }, verdict),
+      el("div", { class: "s" }, `Not modeled: the Upbit deposit (network fee, time, travel-rule check), the price move meanwhile, and Upbit's Korean-resident account requirement. USDT counted at par with USDC.${t.flags.includes("native_elsewhere") ? ` Coingecko lists ${t.native_platform} as the native chain: Upbit most likely credits ${t.symbol} deposits there, not on Solana.` : ""}`),
+      el("div", { class: "row" }, swap, el("span", { class: "s" }, "Opens the Jupiter swap form (Jupiter shows its own fee); you review and sign in your own wallet.")));
+  }
+  return box;
 }
 
 /** ?only=board|detail|holdings|replay keeps one part of the page for film captures and screenshots. */
