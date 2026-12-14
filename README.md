@@ -154,13 +154,13 @@ A keyless snapshot took about 8 minutes on 13 December 2026. Most of that is wai
 
 Captured from the built site with a headless browser, from the committed snapshot.
 
-![Board: two dollar bases, headline, alerts, premiums on the USDT basis with sparklines, paper result, flags](docs/screens/board.png)
+![Board: the two dollars, three headline numbers, the alert strip, and the table led by the same-moment premium, with old last trades greyed and flags per token](docs/screens/board.png)
 
-![Detail: both conversions with their divisors, Coingecko depth, the chosen pool, and the paper result walked through the Upbit books](docs/screens/detail.png)
+![Detail: the $10,000 walk as three priced steps and the gates it passed, then every conversion with its divisor](docs/screens/detail.png)
 
-![Holdings: a pasted address, its tokens with a KRW market, priced in Korea](docs/screens/holdings.png)
+![Sell where?: 1,000 JUP sold into the live Upbit books against a live Jupiter quote, and the Jupiter swap button](docs/screens/sellwhere.png)
 
-![Listing-day replay: premium on the USDT basis around a 2026 Upbit listing](docs/screens/replay.png)
+![Listing-day replay: premium on the USDT basis around a 2026 Upbit listing, with the onchain credit beside it](docs/screens/replay.png)
 
 ## Built from 1 December
 
