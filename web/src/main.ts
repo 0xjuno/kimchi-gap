@@ -203,7 +203,7 @@ function seg(label: string, opts: [string, string][], cur: string, on: (v: strin
   return el("label", { class: "segl" }, el("span", {}, label), w);
 }
 function check(label: string, cur: boolean, on: (v: boolean) => void, title = "") {
-  const c = el("input", { type: "checkbox" }); c.checked = cur; c.addEventListener("change", () => on(c.checked));
+  const c = el("input", { type: "checkbox", id: "chk-" + label.split(" ")[0].toLowerCase() }); c.checked = cur; c.addEventListener("change", () => on(c.checked));
   return el("label", { class: "chk", title }, c, label);
 }
 
@@ -451,7 +451,7 @@ function renderHoldings(s: Snapshot) {
     tb.append(tr);
   }
   table.append(tb);
-  host.append(table, el("div", { class: "msg", style: "margin-top:6px" }, `${matched.length} of ${holdings.rows.length} balances have a KRW market (${others} do not) | matched value onchain ${fmtUsd(totalUsd)} | prices from snapshot ${fmtTime(s.generated_at)}`));
+  host.append(table, el("div", { class: "msg", style: "margin-top:6px" }, `${matched.length} of ${holdings.rows.length} balances have a KRW market (${others} do not) | matched value onchain ${fmtUsd(totalUsd)} | prices from snapshot ${fmtTime(s.generated_at)}`, " | ", el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), " (KRW markets, Solana mints, onchain prices)"));
 }
 
 // Sell where? Live Upbit books and a live Jupiter quote for the same amount, seconds apart.

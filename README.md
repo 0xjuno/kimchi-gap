@@ -6,7 +6,12 @@ Korean premium of Solana tokens, measured properly. Every Solana token with a KR
 
 Built for the Long Tail hackathon (Coingecko API x Superteam), Trading & Financial Markets track. Read-only. Paper numbers. Not advice.
 
-Who it is for: anyone holding or trading Solana tokens that also trade in Korea, to see whether the Korean price is really different and whether that difference survives size, fees and delivery. Trading on Upbit and Bithumb KRW markets needs a Korean-resident account; the board itself is open to everyone.
+Who it is for:
+
+- **A holder of a Solana token that also trades in Korea** (JUP, RAY, PENGU, WIF and 70 more): *Sell where?* takes your exact amount and compares, live from the page, selling it into the Upbit KRW books against a Jupiter quote on Solana, then opens the Jupiter swap in your own wallet.
+- **A trader who sees "kimchi premium" headlines**: the board says whether a Korean gap is real at the same moment, whether it survives $10,000 of size and fees in either direction, and why it may be fake or undeliverable. The alert feed (RSS, JSON) fills only when one does.
+
+Selling on Upbit and Bithumb needs a Korean-resident account; the board, the alerts and the Solana side are open to everyone.
 
 ## The one idea
 
@@ -42,7 +47,7 @@ GitHub Actions runs the builder every 10 minutes, runs the checker, and deploys 
 - Dollar basis A: FX, KRW per USD from Coingecko `/exchange_rates` (krw / usd). On weekends this is the last close.
 - Dollar basis B: Upbit KRW-USDT last price from Coingecko `/exchanges/upbit/tickers`.
 - Dollar premium: B over A, the part of the Korean premium that is the dollar itself.
-- Per token: Upbit KRW, Bithumb KRW (with ticker time and Coingecko `is_anomaly` and `is_stale`), Solana onchain price and chosen pool, Coingecko global price, premium on either basis against either comparison, pool reserve and 24h volume, same-moment premium (Upbit book mid vs Solana mid), paper result at $10k in both directions, risk flags.
+- Per token, sorted by the same-moment premium: Korean price, Solana pool price (or Coingecko global), **premium now** (Upbit book mid against a Jupiter round trip, seconds apart), the last-trade premium on either dollar with the trade's age (greyed when older than 10 minutes), the paper result at $10k in both directions, pool reserve, risk flags.
 - Flags: `cg_anomaly`, `cg_stale`, `thin_liquidity` (chosen pool under $100k), `no_onchain`, `mismatch_suspect` (beyond 30% on FX basis, usually a symbol collision or a dead bridged pool), `price_disagrees` (the chosen pool's price is more than 5% from Coingecko's global price for the coin, so it is not a fair reference; out of the ranking, headline and alerts), `native_elsewhere` (the coin is also issued on other chains and Coingecko lists its native chain, `asset_platform_id`, as something other than Solana; Upbit most likely credits deposits there, though the actual Upbit network is not checked), `upbit_warning`, `upbit_caution`, `bithumb_deposit_off`, `bithumb_withdraw_off`, `stablecoin`.
 - Detail panel per token: both conversions written out with the divisor, Coingecko's own USD conversion, Coingecko's depth to move the price 2%, ticker and fetch times, pool and mint links, every premium variant, and the sized paper result.
 - Footer: every source used in the snapshot with its URL, time and ok status.
@@ -68,6 +73,12 @@ The only assumptions are the fee and USDT = USDC at par. The spread and depth on
 The reverse direction is priced the same way at $10k: sell USDT into the KRW-USDT bids, buy the token at the Upbit asks, and sell those tokens on Solana with a Jupiter quote. A negative premium is only interesting if this side pays.
 
 When a result doesn't count, the board says why. Not modeled: withdrawal fees, the time a transfer takes and the price move meanwhile, and travel-rule checks on deposits.
+
+The book levels walked for the $10k leg are stored in the snapshot, and `npm run snapshot:check` walks them again: a published result has to follow from the books it quotes. The detail panel shows the walk as three steps (buy on Solana, sell into the Upbit bids, buy USDT at the asks) with the gates it passed.
+
+## Sell where?
+
+For a balance you already hold, the page reads the Upbit books for the token and KRW-USDT and a Jupiter sell quote for the same amount, seconds apart, from your browser (both public endpoints allow it), and shows what each side pays after the Upbit taker fees. One click opens the Jupiter swap form (Jupiter Plugin) prefilled with that amount; you review and sign in your own wallet. Paste an address or connect a wallet to see which of your tokens have a KRW market, then press *Sell where?* on a row, or pick a token and type an amount.
 
 ## How Coingecko API is used
 
@@ -98,7 +109,8 @@ Attribution follows the Coingecko attribution guide: "Powered by Coingecko API" 
 - Solana onchain data is one side of every premium: DEX prices, reserves, volumes and the chosen pool per token, keyed by mint address.
 - Size: Jupiter quotes for $1k, $10k and $50k USDC buys (effective price, route, Jupiter's impact estimate) are the buy side of the paper result. Quotes only; nothing is swapped.
 - Holdings: paste any Solana address or connect an injected wallet (public key only) and see which of your tokens have a KRW market and how they price in Korea. Balances come from the Jupiter balances endpoint with Solana JSON-RPC as fallback; SOL, SPL and Token-2022 balances are read.
-- Each token links to a Jupiter swap that opens in the user's own wallet. Pool and mint links go to Solscan.
+- Execution in the user's wallet: the detail panel and *Sell where?* open the Jupiter swap form (Jupiter Plugin, with its own wallet connect) prefilled with the token and amount; the user reviews and signs. The app never holds a key or builds a transaction itself. Pool and mint links go to Solscan.
+- Sell where? reads a Jupiter sell quote for the user's exact amount, live, and compares it with the Upbit books.
 
 ## Alerts
 
@@ -162,7 +174,7 @@ Everything in this repository was written from 11 December 2026 for this hackath
 - Bithumb KRW prices are converted with the Upbit USDT rate (one dollar basis for the whole board); Bithumb's own USDT price is in the snapshot and is usually within a won of it.
 - Bithumb deposit and withdrawal state comes from Bithumb's public asset status endpoint. Upbit's wallet state needs an authenticated call, so an Upbit deposit halt shows only if it is also a market caution, and the `native_elsewhere` flag stands in for the deposit network.
 - The order books are the 30 visible levels at one moment; a real transfer takes minutes and the book moves.
-- Nothing here executes anything. There is no order, swap or signature in the code.
+- The app never signs or sends anything itself. Swaps happen only in the Jupiter swap form, signed by the user in their own wallet.
 
 ## License
 
