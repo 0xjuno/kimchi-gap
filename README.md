@@ -1,6 +1,6 @@
 # Kimchi Gap
 
-Live board: [LIVE_URL] | Demo video (under 3 min): [VIDEO_URL] | Alerts feed: [LIVE_URL]data/alerts.xml
+Live board: https://0xjuno.github.io/kimchi-gap/ | Demo video (under 3 min): [VIDEO_URL] | Alerts feed: https://0xjuno.github.io/kimchi-gap/data/alerts.xml
 
 Korean premium of Solana tokens, measured properly. Every Solana token with a KRW market on Upbit or Bithumb, its KRW price converted on two different dollars, compared with its Solana onchain price, with the source and timestamp of every number on screen and a flag for every reason the gap might not be real or not deliverable. A paper result shows what a sized trade would return, with both Korean legs priced from the live Upbit order books.
 
