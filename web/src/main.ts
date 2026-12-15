@@ -21,29 +21,6 @@ interface View { basis: Basis; vs: Vs; exchange: ExchangeId | "any"; hideStable:
 const view: View = { basis: "usdt_upbit", vs: "onchain", exchange: "any", hideStable: true, liquidOnly: true, q: "", sortKey: "now", sortDir: -1, selected: null };
 let hist: History | null = null;
 
-/** Inline SVG sparkline. Null gaps break the line. Returns null when fewer than 2 numeric points. */
-function spark(values: (number | null)[], w = 84, h = 20, title = ""): SVGSVGElement | null {
-  const nums = values.filter((v): v is number => v !== null && isFinite(v));
-  if (nums.length < 2) return null;
-  const min = Math.min(...nums), max = Math.max(...nums);
-  const span = max - min || 1;
-  const n = values.length;
-  const x = (i: number) => (n === 1 ? 0 : (i / (n - 1)) * (w - 2)) + 1;
-  const y = (v: number) => h - 2 - ((v - min) / span) * (h - 4);
-  let d = "", pen = false;
-  values.forEach((v, i) => { if (v === null || !isFinite(v)) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `; pen = true; });
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("width", String(w)); svg.setAttribute("height", String(h)); svg.setAttribute("class", "spark");
-  if (min < 0 && max > 0) { const z = document.createElementNS("http://www.w3.org/2000/svg", "line"); z.setAttribute("x1", "1"); z.setAttribute("x2", String(w - 1)); z.setAttribute("y1", y(0).toFixed(1)); z.setAttribute("y2", y(0).toFixed(1)); z.setAttribute("class", "zero"); svg.append(z); }
-  const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d.trim()); svg.append(p);
-  const last = nums[nums.length - 1];
-  const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle"); dot.setAttribute("cx", x(values.length - 1).toFixed(1)); dot.setAttribute("cy", y(last).toFixed(1)); dot.setAttribute("r", "1.8"); svg.append(dot);
-  const t = document.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = title || `${values.length} snapshots | min ${min.toFixed(2)} | max ${max.toFixed(2)}`; svg.append(t);
-  return svg;
-}
-
-function tokenSeries(coinId: string): (number | null)[] { return hist ? hist.points.map((p) => p.premium[coinId] ?? null) : []; }
-
 const FLAG_TEXT: Record<Flag, { label: string; title: string; level: "info" | "warn" | "bad" }> = {
   cg_anomaly: { label: "CG anomaly", title: "Coingecko marks this KRW ticker is_anomaly: its price deviates from the global aggregate. Here that deviation is the thing being measured.", level: "info" },
   cg_stale: { label: "stale", title: "Coingecko marks this ticker is_stale: no recent trade update.", level: "warn" },
@@ -113,9 +90,9 @@ function render(s: Snapshot) {
   // Top bar: brand, sections, snapshot time and the attribution.
   const tab = (href: string, text: string, on = false) => el("a", { class: `tab${on ? " on" : ""}`, href }, text);
   app.append(el("header", { class: "top" },
-    el("div", { class: "brand" }, el("span", { class: "mark", "aria-hidden": "true" }, el("i"), el("i")), el("span", { class: "word" }, "Kimchi Gap")),
+    el("div", { class: "brand" }, el("span", { class: "word" }, "Kimchi Gap")),
     el("nav", { class: "tabs" }, tab("#board", "Board", true), tab("#holdings", "Sell where?"), tab("#replay", "Listing replay"), tab("#alerts", "Alerts")),
-    el("div", { class: "meta" }, el("span", { class: "live" }), `Snapshot ${fmtTime(gen)}`, el("span", { class: "age" }, fmtAge(ageSeconds(gen))), attr()),
+    el("div", { class: "meta" }, `Snapshot ${fmtTime(gen)}`, el("span", { class: "age" }, fmtAge(ageSeconds(gen))), attr()),
   ));
 
   const dollarPremium = b.usdt_premium_pct_upbit;
@@ -132,7 +109,6 @@ function render(s: Snapshot) {
   // (layout after CoinGecko's exchange page title and Kimpga's market-indicator row; no landing hero).
   const krw2 = (v: number | null) => (v ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "n/a");
   const tile = (label: string, value: string | Node, sub: string | Node, cls = "") => el("div", { class: `tile ${cls}` }, el("div", { class: "tl" }, label), el("div", { class: "tv" }, value), el("div", { class: "ts" }, sub));
-  const sp = hist ? spark(hist.points.map((p) => p.dollar_premium_pct), 96, 18, `dollar premium, last ${hist.points.length} snapshots`) : null;
   app.append(el("section", { class: "pagehead", id: "board" },
     el("div", { class: "crumbs" }, "Markets / Korea / Solana tokens"),
     el("h1", {}, "Korean premium of Solana tokens"),
@@ -140,7 +116,7 @@ function render(s: Snapshot) {
   app.append(el("section", { class: "tiles" },
     tile("FX rate", `${krw2(b.fx_krw_per_usd)}`, `KRW per USD, read ${fmtTime(b.fx_as_of).slice(11, 16)} KST`),
     tile("Upbit USDT", `${krw2(b.usdt_krw_upbit)}`, "KRW per USDT on Upbit"),
-    tile("Dollar premium", fmtPct(dollarPremium), sp ? el("span", {}, sp, ` ${hist!.points.length} snapshots`) : "USDT over FX", "accent"),
+    tile("Dollar premium", fmtPct(dollarPremium), "USDT over FX", "accent"),
     tile(`Median premium, ${liquid.length} tokens`, el("span", {}, el("span", { class: "muted" }, `${fmtPct(medFx)} \u2192 `), fmtPct(medUsdt)), "FX, then Upbit USDT"),
     tile(`Beyond \u00b1${ALERT.premium_abs_pct}% now`, `${beyond} of ${same.length}`, "book mid vs Jupiter round trip"),
     tile(`Positive at $${ALERT.size_usd / 1000}k`, `${positive.length} of ${counted.length}`, `either direction, after ${COSTS.cex_taker_pct}% x 2 fees`)));
@@ -236,30 +212,28 @@ function renderTable(s: Snapshot) {
     const p = premiumOf(t, view.exchange, view.basis, view.vs);
     const cmp = view.vs === "onchain" ? t.onchain?.price_usd ?? null : t.global_usd;
     const tr = el("tr", { class: (!isReference(t) ? "dim " : "") + (view.selected === t.coin_id ? "sel" : "") });
-    tr.append(el("td", { class: "l" }, el("div", {}, el("span", { class: "sym" }, t.symbol), el("span", { class: "name" }, t.name)), el("span", { class: "mint" }, shortAddr(t.mint, 4))));
-    tr.append(el("td", {}, el("span", { class: "num" }, fmtKrw(q0.last_krw).replace(" KRW", "")), el("span", { class: "sub" }, `${q0.exchange === "upbit" ? "Upbit" : "Bithumb"} KRW`)));
-    tr.append(el("td", {}, el("span", { class: "num" }, fmtUsd(cmp)), el("span", { class: "sub" }, view.vs === "onchain" ? (t.onchain?.top_pool ? t.onchain.top_pool.name : "no pool") : "simple/price")));
+    tr.append(el("td", { class: "l" }, el("div", {}, el("span", { class: "sym" }, t.symbol), el("span", { class: "name" }, t.name))));
+    tr.append(el("td", {}, el("span", { class: "num" }, fmtKrw(q0.last_krw)), q0.exchange === "upbit" ? null : el("span", { class: "sub" }, "Bithumb KRW")));
+    tr.append(el("td", {}, el("span", { class: "num", title: view.vs === "onchain" ? (t.onchain?.top_pool ? t.onchain.top_pool.name : "no pool") : "simple/price" }, fmtUsd(cmp))));
     // Premium now: same-moment book mid against the Solana mid.
     const f = t.fresh;
     const nowCell = el("td", { class: "now" });
     if (f) {
       const loose = f.roundtrip_spread_pct > COSTS.max_roundtrip_spread_pct;
-      const w = Math.min(28, Math.abs(f.premium_pct) * 28);
-      nowCell.append(el("div", { class: "nowv" }, el("span", { class: "track" }, el("span", { class: `b ${f.premium_pct >= 0 ? "pos" : "neg"}`, style: `width:${Math.max(2, w).toFixed(1)}px;${f.premium_pct >= 0 ? "left:28px" : `left:${(28 - Math.max(2, w)).toFixed(1)}px`}` })), el("span", { class: `num big ${tone(f.premium_pct)}` }, fmtPct(f.premium_pct))),
-        el("span", { class: "sub", title: `Upbit book mid ${fmtKrw(f.upbit_mid_krw)} over USDT mid ${fmtKrw(f.usdt_mid_krw)}, against the Solana mid ${fmtUsd(f.solana_mid_usd)} (Jupiter $1k buy ${fmtUsd(f.jupiter_1k_buy_usd)}, sell back ${fmtUsd(f.jupiter_1k_sell_usd)}), read ${fmtTime(f.book_read_at)}` }, loose ? `Solana spread ${f.roundtrip_spread_pct.toFixed(1)}%, too loose` : `mid to mid, ${f.gap_s}s apart`));
+      nowCell.append(el("div", { class: "nowv" }, el("span", { class: `num big ${tone(f.premium_pct)}`, title: `read ${fmtTime(f.book_read_at)}, ${f.gap_s}s apart` }, fmtPct(f.premium_pct))));
+      if (loose) nowCell.append(el("span", { class: "sub", title: `Upbit book mid ${fmtKrw(f.upbit_mid_krw)} over USDT mid ${fmtKrw(f.usdt_mid_krw)}, against the Solana mid ${fmtUsd(f.solana_mid_usd)} (Jupiter $1k buy ${fmtUsd(f.jupiter_1k_buy_usd)}, sell back ${fmtUsd(f.jupiter_1k_sell_usd)}), read ${fmtTime(f.book_read_at)}` }, `Solana spread ${f.roundtrip_spread_pct.toFixed(1)}%, too loose`));
     } else nowCell.append(el("span", { class: "num muted" }, "n/a"), el("span", { class: "sub" }, isReference(t) ? "no $1k route or book" : "not a fair reference"));
     tr.append(nowCell);
     // Last trade: Coingecko's ticker on the chosen basis, greyed when the trade is old.
     const tickAge = ageSecondsAt(q0.ticker_timestamp ?? q0.last_fetch_at, gen);
     const old = tickAge !== null && tickAge > 600;
-    const lastCell = el("td", {}, el("span", { class: `num ${old ? "muted" : tone(p?.pct ?? null)}` }, p ? fmtPct(p.pct) : "n/a"), el("span", { class: `sub${old ? " warn" : ""}`, title: `ticker time ${fmtTime(q0.ticker_timestamp)}, snapshot ${fmtTime(gen)}` }, tickAge === null ? "" : `trade ${ageText(tickAge)} old`));
-    if (view.basis === "usdt_upbit" && view.vs === "onchain") { const spk = spark(tokenSeries(t.coin_id), 72, 16, "Upbit vs Solana, USDT basis, history"); if (spk) lastCell.append(el("span", { class: "sub" }, spk)); }
+    const lastCell = el("td", {}, el("span", { class: `num ${old ? "muted" : tone(p?.pct ?? null)}` }, p ? fmtPct(p.pct) : "n/a"), old ? el("span", { class: "sub warn", title: `ticker time ${fmtTime(q0.ticker_timestamp)}, snapshot ${fmtTime(gen)}` }, `trade ${ageText(tickAge)} old`) : null);
     tr.append(lastCell);
     const p10 = paperResult(t, ALERT.size_usd), r10 = reversePaper(t);
     const short = (why: string | null) => t.flags.includes("native_elsewhere") ? `native: ${t.native_platform ?? "other chain"}` : (why ?? "n/a").split(":")[0];
-    tr.append(el("td", {}, p10.net === null ? el("span", { class: "num muted" }, "n/a") : el("span", { class: `num ${tone(p10.net)}` }, fmtPct(p10.net)), el("span", { class: "sub", title: p10.why ?? "" }, p10.net === null ? short(p10.why) : "after fees")));
-    tr.append(el("td", {}, r10.net === null ? el("span", { class: "num muted" }, "n/a") : el("span", { class: `num ${tone(r10.net)}` }, fmtPct(r10.net)), el("span", { class: "sub", title: r10.why ?? "" }, r10.net === null ? short(r10.why) : "after fees")));
-    tr.append(el("td", {}, el("span", { class: "num" }, fmtUsdCompact(t.onchain?.pool_reserve_usd)), el("span", { class: "sub" }, t.onchain?.top_pool?.dex ?? "")));
+    tr.append(el("td", {}, p10.net === null ? el("span", { class: "num muted", title: p10.why ?? "" }, short(p10.why)) : el("span", { class: `num ${tone(p10.net)}` }, fmtPct(p10.net))));
+    tr.append(el("td", {}, r10.net === null ? el("span", { class: "num muted", title: r10.why ?? "" }, short(r10.why)) : el("span", { class: `num ${tone(r10.net)}` }, fmtPct(r10.net))));
+    tr.append(el("td", {}, el("span", { class: "num" }, fmtUsdCompact(t.onchain?.pool_reserve_usd))));
     tr.append(el("td", { class: "l" }, chips(t.flags)));
     tr.addEventListener("click", () => { view.selected = t.coin_id; renderTable(s); renderDetail(s, t); });
     tbody.append(tr);
