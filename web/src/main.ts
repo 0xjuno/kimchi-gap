@@ -240,7 +240,7 @@ function renderTable(s: Snapshot) {
   }
   table.append(tbody);
   const all = s.tokens.length;
-  host.replaceChildren(el("div", { class: "tablewrap" }, table), el("div", { class: "tfoot" }, el("span", {}, `${rows.length} of ${all} shown.${view.liquidOnly ? " Hidden: pools under $100k, pool price off from Coingecko global, symbol collisions." : ""}${view.hideStable ? " Stablecoins hidden." : ""}`), el("span", { class: "credit" }, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), "  ", s.tokens.find((x) => x.onchain)?.onchain?.source === "coingecko-onchain" ? "Onchain data: Coingecko API" : el("span", {}, "On-chain data provided by ", el("a", { href: "https://www.geckoterminal.com", target: "_blank", rel: "noopener" }, "GeckoTerminal")))));
+  host.replaceChildren(el("div", { class: "tablewrap" }, table), el("div", { class: "tfoot" }, el("span", {}, `${rows.length} of ${all} shown.${view.liquidOnly ? " Hidden: pools under $100k, pool price off from Coingecko global, symbol collisions." : ""}${view.hideStable ? " Stablecoins hidden." : ""} The $10k columns assume ${COSTS.cex_taker_pct}% taker fee on each of ${COSTS.cex_trades} Upbit trades and USDT = USDC at par; transfer fees, transfer time and the price move meanwhile are not modeled.`), el("span", { class: "credit" }, el("a", { href: ATTR.url, target: "_blank", rel: "noopener" }, ATTR.text), "  ", s.tokens.find((x) => x.onchain)?.onchain?.source === "coingecko-onchain" ? "Onchain data: Coingecko API" : el("span", {}, "On-chain data provided by ", el("a", { href: "https://www.geckoterminal.com", target: "_blank", rel: "noopener" }, "GeckoTerminal")))));
   if (view.selected) { const t = s.tokens.find((x) => x.coin_id === view.selected); if (t) renderDetail(s, t); }
 }
 
@@ -293,7 +293,7 @@ function renderDetail(s: Snapshot, t: TokenRow) {
     ["Coingecko global (simple/price)", `${fmtUsd(t.global_usd)} | ${fmtKrw(t.global_krw)}`],
   ]));
   const premiumBlock = el("div", { class: "card" }, el("div", { class: "k" }, "Premiums (KRW price converted, over the comparison price)"), kv([...t.premiums.map((p) => [`${p.exchange} vs ${p.vs} on ${p.basis === "fx" ? "FX" : "Upbit USDT"} basis (last trade)`, el("span", { class: p.pct >= 0 ? "pos" : "neg" }, fmtPct(p.pct))] as [string, Node]),
-    ...(t.fresh ? [[`upbit book mid vs Solana mid ($1k Jupiter round trip), same moment (${fmtTime(t.fresh.book_read_at)})`, el("span", { class: t.fresh.premium_pct >= 0 ? "pos" : "neg" }, fmtPct(t.fresh.premium_pct))] as [string, Node]] : [])]));
+    ...(t.fresh ? [[`upbit book mid vs Solana mid ($1k Jupiter round trip), same moment (${fmtTime(t.fresh.book_read_at)}): ${fmtKrw(t.fresh.upbit_mid_krw)} ÷ ${fmtKrw(t.fresh.usdt_mid_krw)} USDT mid = ${fmtUsd(t.fresh.upbit_mid_krw / t.fresh.usdt_mid_krw)}, over Solana mid ${fmtUsd(t.fresh.solana_mid_usd)}`, el("span", { class: t.fresh.premium_pct >= 0 ? "pos" : "neg" }, fmtPct(t.fresh.premium_pct))] as [string, Node]] : [])]));
   host.replaceChildren(
     el("h2", {}, `${t.symbol} | ${t.name} | `, el("a", { href: `https://www.coingecko.com/en/coins/${t.coin_id}`, target: "_blank", rel: "noopener" }, "Coingecko")),
     walkCard(t) ?? "",

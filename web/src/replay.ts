@@ -69,7 +69,7 @@ export async function mountReplay(host: HTMLElement, baseUrl: string) {
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
-        plugins: { legend: { labels: { color: color("--muted") } }, tooltip: { callbacks: { label: (c) => c.datasetIndex === 0 ? ` premium ${fmtPct(c.parsed.y)}` : ` onchain ${fmtUsd(c.parsed.y)}` } } },
+        plugins: { legend: { labels: { color: color("--muted"), usePointStyle: true, pointStyle: "line", boxWidth: 28 } }, tooltip: { callbacks: { label: (c) => c.datasetIndex === 0 ? ` premium ${fmtPct(c.parsed.y)}` : ` onchain ${fmtUsd(c.parsed.y)}` } } },
         scales: {
           x: { ticks: { color: color("--muted"), maxTicksLimit: 13 }, grid: { color: color("--line") } },
           y: { position: "left", ticks: { color: color("--muted"), callback: (v) => `${v}%` }, grid: { color: color("--line") } },

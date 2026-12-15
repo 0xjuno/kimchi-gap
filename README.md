@@ -1,8 +1,29 @@
 # Kimchi Gap
 
+Sell this Solana token in Korea or on Solana, and does a $10,000 gap survive the fees? Kimchi Gap answers with the live Upbit order books against Jupiter quotes, for every Solana token with a KRW market on Upbit or Bithumb (the KRW tickers Coingecko lists), on two dollars, with the source and time of every number on screen, a flag for each reason the data can show that a gap may be fake or undeliverable, and a checker that recomputes every number.
+
 Live board: https://0xjuno.github.io/kimchi-gap/ | Demo video (under 3 min): [VIDEO_URL] | Alerts feed: https://0xjuno.github.io/kimchi-gap/data/alerts.xml
 
-Korean premium of Solana tokens, measured properly. Every Solana token with a KRW market on Upbit or Bithumb, its KRW price converted on two different dollars, compared with its Solana onchain price, with the source and timestamp of every number on screen and a flag for every reason the gap might not be real or not deliverable. A paper result shows what a sized trade would return, with both Korean legs priced from the live Upbit order books.
+Run it in one minute, no key and no account, on the committed snapshot (2026-12-15 16:34 KST, the numbers in this README and in the video):
+
+```
+npm ci
+npm run snapshot:check      # recomputes every premium and walks the stored $10k Upbit book levels again; exits non-zero on any mismatch
+npm run dev                 # http://localhost:5173
+```
+
+## Screenshots
+
+Captured from the built site with a headless browser, from the committed snapshot.
+
+![Board: the dollar premium with the FX and Upbit USDT rates, the median premium on both dollars, the counts beyond 1% and positive at $10k, the alert line, and the table led by the same-moment premium, with old last trades greyed and flags per token](docs/screens/board.png)
+
+![Detail: the $10,000 walk as three priced steps and the gates it passed, then every conversion with its divisor](docs/screens/detail.png)
+
+![Sell where?: 1,000 JUP sold into the live Upbit books against a live Jupiter quote, and the Jupiter swap button](docs/screens/sellwhere.png)
+
+![Listing-day replay: premium on the USDT basis around a 2026 Upbit listing, with the onchain credit beside it](docs/screens/replay.png)
+
 
 Built for the Long Tail hackathon (Coingecko API x Superteam), Trading & Financial Markets track. Read-only. Paper numbers. Not advice.
 
@@ -15,7 +36,7 @@ Selling on Upbit and Bithumb needs a Korean-resident account; the board, the ale
 
 ## The one idea
 
-Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` (61 of the 88 KRW tickers of these tokens in the committed snapshot), most likely because they sit a few percent above the global price; the API does not say which comparison tripped the flag. That "anomaly" is the Korean premium, and most of it is the dollar. In the committed snapshot (2026-12-15 16:34 KST) USDT traded at 1,359 KRW on Upbit against an FX rate of 1,340.51, a 1.38% dollar premium. Convert KRW prices with the Upbit USDT rate instead of FX and the median Upbit premium over the Solana onchain price of the 31 tokens on Upbit with a chosen pool of at least $100k whose price is within 5% of Coingecko's global price goes from 1.31% to -0.07% (all 61 non-stablecoin tokens: 1.23% to -0.15%). What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, a pool price off Coingecko's global price, symbol collision), undeliverable (deposits off, native to another chain) or too small to trade (order book depth).
+Coingecko marks most Upbit and Bithumb KRW tickers `is_anomaly` (61 of the 88 KRW tickers of these tokens in the committed snapshot), most likely because they sit a few percent above the global price; the API does not say which comparison tripped the flag. That anomaly is, in effect, the Korean premium, and most of it is the dollar. In the committed snapshot (2026-12-15 16:34 KST) USDT traded at 1,359 KRW on Upbit against an FX rate of 1,340.51, a 1.38% dollar premium. Convert KRW prices with the Upbit USDT rate instead of FX and the median Upbit premium over the Solana onchain price of the 31 tokens on Upbit with a chosen pool of at least $100k whose price is within 5% of Coingecko's global price goes from 1.31% to -0.07% (all 61 non-stablecoin tokens: 1.23% to -0.15%). What is left are the tails, and the tails are what a trader wants to see, together with the reasons they may be fake (thin pool, a pool price off Coingecko's global price, symbol collision), undeliverable (deposits off, native to another chain) or too small to trade (order book depth).
 
 And at size the tails mostly close. In the same snapshot a $10,000 paper trade (buy on Solana via Jupiter, sell into the Upbit bids, buy USDT at the asks, after fees) counted for 22 of those 31: none came out positive, and the median was -1.42%. For 8 of the rest Coingecko lists a native chain other than Solana, so Upbit most likely credits their deposits there; 1 more was not counted (no usable quote, or a book too thin or too far apart in time). The reverse trade (USDT to KRW, the token at the Upbit asks, sold on Solana via Jupiter) counted for 21, none positive, median -1.50%. The same-moment premium (Upbit book mid against the Solana mid, read seconds apart) has a median of 0.03% across 31 tokens; of the 26 whose Solana round trip is within 2%, 0 are beyond ±1%. The board shows when that changes.
 
@@ -40,7 +61,7 @@ flowchart LR
   D --> W[static board<br/>GitHub Pages]
 ```
 
-GitHub Actions runs the builder every 10 minutes, runs the checker, and deploys the static board. The browser only reads JSON files; no key reaches it.
+GitHub Actions is scheduled to run the builder every 10 minutes once the site is live (repository variable `LIVE_SITE`), runs the checker, and deploys the static board. The browser only reads JSON files; no key reaches it.
 
 ## What is on the board
 
@@ -64,7 +85,7 @@ For each token with a pool of at least $100k, the builder asks Jupiter for $1k, 
 2. Buy USDT with that KRW at the Upbit KRW-USDT asks.
 3. Compare USDT back with USDC in, after the 0.05% taker fee on both Upbit trades.
 
-The only assumptions are the fee and USDT = USDC at par. The spread and depth on both Korean legs are measured from the books, and the buy side is measured by Jupiter. A result counts only when:
+The only priced assumptions are the fee and USDT = USDC at par; what is not modeled (the transfer fee and time, the price move meanwhile, travel-rule checks) is listed on the panel. The spread and depth on both Korean legs are measured from the books, and the buy side is measured by Jupiter. A result counts only when:
 
 - both books cover the full size;
 - the quote and the book are under 120 seconds apart;
@@ -97,7 +118,7 @@ The snapshot builder (`src/snapshot.ts`) calls:
 
 Keyed and keyless runs differ:
 
-- **With a key** (`COINGECKO_API_KEY`, and `COINGECKO_API_TIER=pro` for the hackathon Analyst key), every call above goes to Coingecko API.
+- **With a key** (`COINGECKO_API_KEY`, and `COINGECKO_API_TIER=pro` for a paid or Analyst key), the code routes every call above to Coingecko API. No keyed run was made for this submission: the committed snapshot and the live site are keyless.
 - **Keyless**, so a judge can run it without an account, the Coingecko part uses the public host with a slow call gap. The onchain rows come from the GeckoTerminal public API, Coingecko's onchain data with the same JSON shape.
 
 The source of every onchain quote is recorded in the data and shown in the footer. The committed snapshot is a keyless run.
@@ -146,21 +167,9 @@ npm run replay              # listing-day replay from Upbit notices and pool hou
 
 A keyless snapshot took about 8 minutes on 13 December 2026. Most of that is waiting on public rate limits: Coingecko, GeckoTerminal, and Jupiter at one call per second.
 
-`history.json` is a rolling record (default 288 points, two days at ten-minute snapshots) of the two dollars, the dollar premium and each token's premium on the USDT basis; the board draws it as sparklines. In Actions the previous history is fetched from the live site before appending, because each deploy replaces the files.
+`history.json` is a rolling record (default 288 points, two days at ten-minute snapshots) of the two dollars, the dollar premium and each token's premium on the USDT basis; the alert strip counts the alerts recorded in it over the last 48 hours. In Actions the previous history is fetched from the live site before appending, because each deploy replaces the files.
 
 `npm run build` produces a static site in `web/dist`. The schedule and the deploy run only when the repository variable `LIVE_SITE` is `true`, so a fork does not start a ten-minute job by itself. The key lives in a repository secret and never enters the repository or the browser.
-
-## Screenshots
-
-Captured from the built site with a headless browser, from the committed snapshot.
-
-![Board: six indicator tiles (FX, Upbit USDT, dollar premium, median premium, tokens beyond 1% now, positive at $10k), the alert strip, and the table led by the same-moment premium, with old last trades greyed and flags per token](docs/screens/board.png)
-
-![Detail: the $10,000 walk as three priced steps and the gates it passed, then every conversion with its divisor](docs/screens/detail.png)
-
-![Sell where?: 1,000 JUP sold into the live Upbit books against a live Jupiter quote, and the Jupiter swap button](docs/screens/sellwhere.png)
-
-![Listing-day replay: premium on the USDT basis around a 2026 Upbit listing, with the onchain credit beside it](docs/screens/replay.png)
 
 ## Built from 1 December
 
@@ -168,7 +177,7 @@ Everything in this repository was written from 11 December 2026 for this hackath
 
 ## Limits
 
-- Keyless, the onchain OHLCV history reaches back only a few months, so the listing-day replay covers the most recent 2026 listings; with a key the earlier ones are added.
+- Keyless, the onchain OHLCV history reaches back only a few months, so the listing-day replay covers the most recent 2026 listings; with a key the code requests the longer history (not exercised for this submission).
 - The Upbit announcements API refuses GitHub runner IPs (403), so in Actions the replay step keeps the committed `replay.json`; refresh it with `npm run replay` from a normal connection.
 - The listing notice time is when Upbit announced the market, not when trading opened; KRW candles start when the market opened, so the premium series starts there.
 - Bithumb KRW prices are converted with the Upbit USDT rate (one dollar basis for the whole board); Bithumb's own USDT price is in the snapshot and is usually within a won of it.
