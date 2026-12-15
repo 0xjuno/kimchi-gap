@@ -50,6 +50,7 @@ a.attr { font-size: 13px; color: var(--muted); padding-left: 12px; border-left: 
 .tile:not(.accent) .tl { grid-column: 1; }
 .tile:not(.accent) .ts { grid-column: 2; display: block; color: var(--faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile:not(.accent) .tv { grid-column: 3; }
+.tile:not(.accent) .tl, .tile:not(.accent) .ts, .tile:not(.accent) .tv { grid-row: 1; }
 .tile:nth-child(1) { border-top: 0; }
 .tile.accent { grid-column: 1; grid-row: 1 / span 5; align-self: start; padding: 2px 0; }
 .tile.accent .tl { font-size: 13px; }
@@ -92,7 +93,7 @@ table.board th, table.board td { padding: 11px 12px; text-align: right; white-sp
 table.board th { color: var(--muted); font-weight: 400; font-size: 13px; border-bottom: 1px solid var(--line); user-select: none; padding-top: 14px; padding-bottom: 12px; }
 table.board th.sort { cursor: pointer; } table.board th.on { color: var(--text); font-weight: 700; }
 table.board th.l, table.board td.l { text-align: left; }
-table.board td { border-top: 1px solid var(--well); font-size: 14px; height: 56px; padding-top: 8px; padding-bottom: 8px; }
+table.board td { border-top: 1px solid var(--well); font-size: 14px; height: 56px; padding-top: 16px; padding-bottom: 8px; vertical-align: top; }
 table.board tbody tr:first-child td { border-top: 0; }
 table.board tbody tr { cursor: pointer; }
 table.board tbody tr:hover { background: #f9fafb; }
@@ -109,7 +110,7 @@ td.now .nowv { display: inline-flex; align-items: center; gap: 8px; justify-cont
 td.now .track { display: none; }
 .tfoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 14px 12px 16px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
 .tfoot .credit { color: var(--muted); }
-.chips { display: inline; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.chips { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--muted); white-space: nowrap; vertical-align: top; }
 .chip { font-size: 13px; cursor: help; }
 .chip + .chip::before { content: ", "; color: var(--muted); }
 .chip.warn { color: var(--text2); }
@@ -143,11 +144,11 @@ table.board td.route { white-space: normal; max-width: 240px; font-size: 13px; }
 .walk .step .src { grid-column: 2; color: var(--faint); font-size: 12px; }
 .walk .step .f { grid-column: 3; grid-row: 1 / span 2; font-size: 14px; }
 .walk .step .a { grid-column: 4; grid-row: 1 / span 2; color: var(--muted); font-size: 13px; text-align: right; }
-.result { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 2px 0 10px; font-size: 14px; color: var(--muted); }
+.result { display: flex; justify-content: flex-end; align-items: baseline; gap: 16px; padding: 2px 0 10px; font-size: 14px; color: var(--muted); }
 .result .n { font-size: 36px; line-height: 44px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
 .result.pos .n { color: var(--blue); }
 .gates { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 10px 0 8px; font-size: 13px; color: var(--muted); }
-.gates span + span { margin-left: 22px; }
+.gates span + span { margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--line); }
 .gates .ok, .gates .no { color: var(--muted); }
 .gates .ok::before, .gates .no::before { display: inline-block; margin-right: 6px; font-weight: 700; }
 .gates .ok::before { content: none; }
@@ -163,6 +164,7 @@ table.board td.route { white-space: normal; max-width: 240px; font-size: 13px; }
 .holdings button.ghost, .sellwhere button.ghost, button.ghost { background: var(--panel); color: var(--text2); border: 1px solid var(--line); border-radius: var(--r2); padding: 9px 14px; font-weight: 400; font-size: 14px; }
 button.small { padding: 6px 10px !important; font-size: 13px !important; }
 .holdings .msg, .replay .msg { color: var(--muted); font-size: 13px; }
+.holdings .row input, .holdings .row button, .sellwhere .row select, .sellwhere .row input.amt, .sellwhere .row button { height: 40px; padding-top: 0; padding-bottom: 0; line-height: 40px; }
 .section-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); margin-bottom: 2px; }
 .section-head { font-size: 14px; font-weight: 400; color: var(--text2); margin: 0 0 4px; }
 .holdings > .k, .replay > .k { font-size: 12px; color: var(--faint); max-width: 960px; }
