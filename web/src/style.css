@@ -93,7 +93,7 @@ table.board th, table.board td { padding: 11px 12px; text-align: right; white-sp
 table.board th { color: var(--muted); font-weight: 400; font-size: 13px; border-bottom: 1px solid var(--line); user-select: none; padding-top: 14px; padding-bottom: 12px; }
 table.board th.sort { cursor: pointer; } table.board th.on { color: var(--text); font-weight: 700; }
 table.board th.l, table.board td.l { text-align: left; }
-table.board td { border-top: 1px solid var(--well); font-size: 14px; height: 56px; padding-top: 16px; padding-bottom: 8px; vertical-align: top; }
+table.board td { border-top: 1px solid var(--well); font-size: 14px; height: 60px; padding-top: 16px; padding-bottom: 8px; vertical-align: top; }
 table.board tbody tr:first-child td { border-top: 0; }
 table.board tbody tr { cursor: pointer; }
 table.board tbody tr:hover { background: #f9fafb; }
@@ -110,7 +110,7 @@ td.now .nowv { display: inline-flex; align-items: center; gap: 8px; justify-cont
 td.now .track { display: none; }
 .tfoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 14px 12px 16px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
 .tfoot .credit { color: var(--muted); }
-.chips { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--muted); white-space: nowrap; vertical-align: top; }
+.chips { display: inline-block; max-width: 168px; font-size: 13px; line-height: 1.35; color: var(--muted); white-space: normal; vertical-align: top; }
 .chip { font-size: 13px; cursor: help; }
 .chip + .chip::before { content: ", "; color: var(--muted); }
 .chip.warn { color: var(--text2); }
