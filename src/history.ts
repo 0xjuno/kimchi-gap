@@ -4,6 +4,7 @@
 // deploy replaces files; locally the file on disk is used. Capped at MAX_POINTS (default 288, two
 // days at ten-minute snapshots).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { buildAlerts } from "./alerts.js";
 import { join } from "node:path";
 import type { History, HistoryPoint, Snapshot } from "./types.js";
 
@@ -33,7 +34,8 @@ export function pointFrom(snap: Snapshot): HistoryPoint {
       ?? t.premiums.find((x) => x.vs === "onchain" && x.basis === "usdt_upbit");
     premium[t.coin_id] = p ? p.pct : null;
   }
-  return { t: snap.generated_at, fx: snap.basis.fx_krw_per_usd, usdt: snap.basis.usdt_krw_upbit, dollar_premium_pct: snap.basis.usdt_premium_pct_upbit, premium };
+  const alerts = buildAlerts(snap).map((a) => ({ kind: a.kind, symbol: a.symbol, value_pct: a.value_pct }));
+  return { t: snap.generated_at, fx: snap.basis.fx_krw_per_usd, usdt: snap.basis.usdt_krw_upbit, dollar_premium_pct: snap.basis.usdt_premium_pct_upbit, premium, alerts };
 }
 
 export async function appendHistory(outDir: string, snap: Snapshot, opts: { url?: string; max?: number } = {}): Promise<History> {

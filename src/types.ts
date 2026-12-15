@@ -157,6 +157,8 @@ export interface HistoryPoint {
   dollar_premium_pct: number | null;
   /** coin_id -> Upbit vs Solana onchain premium on the USDT basis, percent. */
   premium: Record<string, number | null>;
+  /** The alerts this snapshot raised (same rules as alerts.json), so the board can show past hits. */
+  alerts?: { kind: "premium" | "net"; symbol: string; value_pct: number }[];
 }
 
 export interface History {

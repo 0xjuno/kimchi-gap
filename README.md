@@ -119,7 +119,7 @@ Every snapshot also writes `data/alerts.json` and an RSS feed `data/alerts.xml` 
 - **Premium:** Upbit vs Solana onchain on the USDT basis beyond 1% either way. The alert names the native chain when it is not Solana.
 - **Paper result:** a $10,000 paper result that stays positive and counts under the rules above.
 
-Each item links to the token's detail on the board. `npm run alerts` rebuilds both files from an existing `latest.json`.
+Each item links to the token's detail on the board. `npm run alerts` rebuilds both files from an existing `latest.json`. Each snapshot also records the alerts it raised in `history.json`, and the alert strip shows how many fired in the last 48 hours and the latest ones, so a reader can see how often the feed fires.
 
 ## Run it
 

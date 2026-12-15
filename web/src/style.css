@@ -68,6 +68,7 @@ a.attr { font: 500 12px var(--sans); color: var(--muted); padding-left: 10px; bo
 .alerts .what { color: var(--muted); font-size: 13px; flex: 1 1 300px; }
 .alerts .feeds { display: inline-flex; gap: 8px; }
 .alerts .feeds a { border: 1px solid var(--line2); border-radius: 6px; padding: 4px 10px; font-weight: 600; font-size: 12px; }
+.alerts .past { flex-basis: 100%; color: var(--faint); font-size: 12px; }
 .alerts ul { flex-basis: 100%; margin: 4px 0 0; padding-left: 18px; }
 .alerts li { cursor: pointer; margin: 2px 0; } .alerts li:hover { text-decoration: underline; }
 

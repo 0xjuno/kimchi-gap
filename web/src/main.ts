@@ -160,6 +160,16 @@ function render(s: Snapshot) {
   const strip = el("section", { class: `alerts${n ? " on" : ""}`, id: "alerts" },
     el("span", { class: "state" }, el("span", { class: "dot" }), n ? `${n} alert${n > 1 ? "s" : ""}` : "No alerts right now"),
     el("span", { class: "what" }, n ? "Paper numbers under stated assumptions, not advice." : `The feed fills when a token moves past ±${ALERT.premium_abs_pct}% at the same moment or a $${ALERT.size_usd.toLocaleString()} trade pays after fees.`), feed);
+  // Past hits: every snapshot records the alerts it raised, so the strip can say how often the feed fires.
+  if (hist) {
+    const since = Date.parse(gen) - 48 * 3600e3;
+    const pts = hist.points.filter((p) => Date.parse(p.t) >= since && p.alerts !== undefined);
+    if (pts.length) {
+      const hits = pts.flatMap((p) => (p.alerts ?? []).map((a) => ({ ...a, t: p.t })));
+      const last = hits.slice(-3).reverse().map((a) => `${a.symbol} ${fmtPct(a.value_pct)} (${a.kind === "net" ? "$10k" : "premium"}, ${fmtTime(a.t).slice(5, 16)})`).join(", ");
+      strip.append(el("span", { class: "past" }, `Last 48 h: ${hits.length} alert${hits.length === 1 ? "" : "s"} in ${pts.filter((p) => (p.alerts ?? []).length).length} of ${pts.length} recorded snapshots${last ? `. Latest: ${last}` : ""}.`));
+    }
+  }
   if (alertsData && n) {
     const ul = el("ul");
     for (const a of alertsData.alerts.slice(0, 8)) {
