@@ -1,6 +1,6 @@
 # Kimchi Gap
 
-Sell this Solana token in Korea or on Solana, and does a $10,000 gap survive the fees? Kimchi Gap answers with the live Upbit order books against Jupiter quotes, for every Solana token with a KRW market on Upbit or Bithumb (the KRW tickers Coingecko lists), on two dollars, with the source and time of every number on screen, a flag for each reason the data can show that a gap may be fake or undeliverable, and a checker that recomputes every number.
+Sell this Solana token in Korea or on Solana, and does a $10,000 gap survive the fees? Kimchi Gap answers with the live Upbit order books against Jupiter quotes, for every Solana token with a KRW market on Upbit or Bithumb (the KRW tickers Coingecko lists), on two dollars, with the source and time of every number on screen, a flag for each reason the data can show that a gap may be fake or undeliverable, and a checker that recomputes every premium and walks the stored $10k Upbit book levels again.
 
 Live board: https://0xjuno.github.io/kimchi-gap/ | Demo video (under 3 min): [VIDEO_URL] | Alerts feed: https://0xjuno.github.io/kimchi-gap/data/alerts.xml
 
@@ -14,7 +14,7 @@ npm run dev                 # http://localhost:5173
 
 ## Screenshots
 
-Captured from the built site with a headless browser, from the committed snapshot.
+Captured from the built site with a headless browser, from the committed snapshot. Sell where? reads the Upbit books and a Jupiter quote live at capture time, so its numbers differ from the video's.
 
 ![Board: the dollar premium with the FX and Upbit USDT rates, the median premium on both dollars, the counts beyond 1% and positive at $10k, the alert line, and the table led by the same-moment premium, with old last trades greyed and flags per token](docs/screens/board.png)
 
@@ -61,7 +61,7 @@ flowchart LR
   D --> W[static board<br/>GitHub Pages]
 ```
 
-GitHub Actions is scheduled to run the builder every 10 minutes once the site is live (repository variable `LIVE_SITE`), runs the checker, and deploys the static board. The browser only reads JSON files; no key reaches it.
+GitHub Actions runs the builder on every push and on a 10-minute schedule once the site is live (repository variable `LIVE_SITE`); GitHub runs cron schedules irregularly, so the top bar shows the time of the snapshot on screen. Each run runs the checker before it deploys the static board. The browser only reads JSON files; no key reaches it.
 
 ## What is on the board
 

@@ -46,7 +46,10 @@ a.attr { font-size: 13px; color: var(--muted); padding-left: 12px; border-left: 
 .tile .tl { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .tv { font-size: 14px; font-weight: 700; white-space: nowrap; }
 .tile .ts { display: none; }
-.tile:not(.accent) { grid-column: 2; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 5px 0; border-top: 1px solid var(--line); }
+.tile:not(.accent) { grid-column: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line); }
+.tile:not(.accent) .tl { grid-column: 1; }
+.tile:not(.accent) .ts { grid-column: 2; display: block; color: var(--faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile:not(.accent) .tv { grid-column: 3; }
 .tile:nth-child(1) { border-top: 0; }
 .tile.accent { grid-column: 1; grid-row: 1 / span 5; align-self: start; padding: 2px 0; }
 .tile.accent .tl { font-size: 13px; }
