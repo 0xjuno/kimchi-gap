@@ -118,7 +118,6 @@ function render(s: Snapshot) {
     el("div", { class: "meta" }, el("span", { class: "live" }), `Snapshot ${fmtTime(gen)}`, el("span", { class: "age" }, fmtAge(ageSeconds(gen))), attr()),
   ));
 
-  // Hero: the one idea, and the two dollars it rests on.
   const dollarPremium = b.usdt_premium_pct_upbit;
   const liquid = s.tokens.filter((t) => isLiquid(t) && premiumOf(t, "upbit", "usdt_upbit", "onchain"));
   const med = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : null; };
@@ -129,30 +128,22 @@ function render(s: Snapshot) {
   const counted = liquid.filter((t) => netAt(s, t, ALERT.size_usd) !== null || reversePaper(t).net !== null);
   const positive = counted.filter((t) => (netAt(s, t, ALERT.size_usd) ?? -1) >= 0 || (reversePaper(t).net ?? -1) >= 0);
   const kr = s.tokens.flatMap((t) => t.quotes);
-  const maxBasis = Math.max(b.fx_krw_per_usd ?? 0, b.usdt_krw_upbit ?? 0) || 1;
-  const bar = (k: string, src: string, v: number | null, cls: string) => el("div", { class: "drow" },
-    el("div", { class: "dline" }, el("div", {}, el("div", { class: "dk" }, k), el("div", { class: "ds" }, src)), el("div", { class: "dv" }, v ? `${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KRW` : "n/a")),
-    el("div", { class: "track" }, el("div", { class: `fill ${cls}`, style: `width:${v ? Math.max(4, (v / maxBasis) * 100 - (cls === "fx" ? 12 : 0)).toFixed(1) : 0}%` })));
-  const dcard = el("div", { class: "dollars" },
-    el("div", { class: "dhead" }, el("span", {}, "Two dollars, one market"), el("span", { class: "ds" }, `FX read ${fmtTime(b.fx_as_of)}`)),
-    bar("FX rate", "Coingecko exchange_rates (on weekends, the last close)", b.fx_krw_per_usd, "fx"),
-    bar("Upbit USDT", "Coingecko exchanges/upbit/tickers", b.usdt_krw_upbit, "usdt"),
-    el("div", { class: "dprem" }, el("span", {}, "Dollar premium in Korea"), el("span", { class: "n" }, fmtPct(dollarPremium))));
-  const sp = hist ? spark(hist.points.map((p) => p.dollar_premium_pct), 160, 24, `dollar premium, last ${hist.points.length} snapshots`) : null;
-  if (sp) dcard.append(el("div", { class: "ds" }, sp, ` dollar premium, last ${hist!.points.length} snapshots`));
-  app.append(el("section", { class: "hero", id: "board" },
-    el("div", { class: "statement" },
-      el("div", { class: "eyebrow" }, "Korean premium, Solana tokens"),
-      el("h1", {}, `Korea pays ${fmtPct(dollarPremium)} for a dollar.`, el("br"), "The token gap is what is left."),
-      el("p", {}, `${s.tokens.length} Solana tokens with a KRW market on Upbit or Bithumb, priced on two dollars against their Solana pool, with every reason a gap might be fake or undeliverable. Coingecko marks ${kr.filter((q) => q.is_anomaly).length} of their ${kr.length} KRW tickers is_anomaly; this board shows how much of that is the dollar.`)),
-    dcard));
-
-  // Three numbers that answer "is there anything here right now?"
-  const kpi = (label: string, big: string, note: string) => el("div", { class: "kpi" }, el("div", { class: "kl" }, label), el("div", { class: "kv" }, big), el("div", { class: "kn" }, note));
-  app.append(el("section", { class: "kpis" },
-    kpi(`Median Upbit premium, ${liquid.length} tokens with a fair $100k+ pool`, `${fmtPct(medFx)} → ${fmtPct(medUsdt)}`, "On FX, then on Upbit's own USDT. The anomaly is mostly the dollar."),
-    kpi(`Beyond ±${ALERT.premium_abs_pct}% right now`, `${beyond} of ${same.length}`, "Same-moment premium: Upbit book mid against a Jupiter round trip, seconds apart."),
-    kpi(`Positive at $${ALERT.size_usd.toLocaleString()} after fees`, `${positive.length} of ${counted.length}`, `Either direction, Jupiter quote and live Upbit books, ${COSTS.cex_taker_pct}% taker on each Upbit trade.`)));
+  // Page head and market-indicator tiles: a short title, then one row of small tiles with the numbers
+  // (layout after CoinGecko's exchange page title and Kimpga's market-indicator row; no landing hero).
+  const krw2 = (v: number | null) => (v ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "n/a");
+  const tile = (label: string, value: string | Node, sub: string | Node, cls = "") => el("div", { class: `tile ${cls}` }, el("div", { class: "tl" }, label), el("div", { class: "tv" }, value), el("div", { class: "ts" }, sub));
+  const sp = hist ? spark(hist.points.map((p) => p.dollar_premium_pct), 96, 18, `dollar premium, last ${hist.points.length} snapshots`) : null;
+  app.append(el("section", { class: "pagehead", id: "board" },
+    el("div", { class: "crumbs" }, "Markets / Korea / Solana tokens"),
+    el("h1", {}, "Korean premium of Solana tokens"),
+    el("p", { class: "lede" }, `${s.tokens.length} Solana tokens with a KRW market on Upbit or Bithumb, priced on two dollars against their Solana pool. Coingecko marks ${kr.filter((q) => q.is_anomaly).length} of their ${kr.length} KRW tickers is_anomaly; the tiles show how much of that is the dollar.`)));
+  app.append(el("section", { class: "tiles" },
+    tile("FX rate", `${krw2(b.fx_krw_per_usd)}`, `KRW per USD, read ${fmtTime(b.fx_as_of).slice(11, 16)} KST`),
+    tile("Upbit USDT", `${krw2(b.usdt_krw_upbit)}`, "KRW per USDT on Upbit"),
+    tile("Dollar premium", fmtPct(dollarPremium), sp ? el("span", {}, sp, ` ${hist!.points.length} snapshots`) : "USDT over FX", "accent"),
+    tile(`Median premium, ${liquid.length} tokens`, el("span", {}, el("span", { class: "muted" }, `${fmtPct(medFx)} \u2192 `), fmtPct(medUsdt)), "FX, then Upbit USDT"),
+    tile(`Beyond \u00b1${ALERT.premium_abs_pct}% now`, `${beyond} of ${same.length}`, "book mid vs Jupiter round trip"),
+    tile(`Positive at $${ALERT.size_usd / 1000}k`, `${positive.length} of ${counted.length}`, `either direction, after ${COSTS.cex_taker_pct}% x 2 fees`)));
 
   // Alerts strip.
   const feed = el("span", { class: "feeds" }, el("a", { href: `${import.meta.env.BASE_URL}data/alerts.xml` }, "RSS"), el("a", { href: `${import.meta.env.BASE_URL}data/alerts.json` }, "JSON"));
@@ -520,8 +511,8 @@ function sellPanel(s: Snapshot): HTMLElement {
 function applyOnly(only: string | null) {
   if (!only) return;
   const keep: Record<string, string[]> = {
-    board: ["header.top", "section.hero", "section.kpis", "section.alerts", "div.controls", "#table"],
-    hero: ["header.top", "section.hero", "section.kpis"],
+    board: ["header.top", "section.pagehead", "section.tiles", "section.alerts", "div.controls", "#table"],
+    hero: ["header.top", "section.pagehead", "section.tiles"],
     table: ["section.alerts", "div.controls", "#table"],
     detail: ["#detail"],
     holdings: ["#holdings"],

@@ -154,7 +154,7 @@ A keyless snapshot took about 8 minutes on 13 December 2026. Most of that is wai
 
 Captured from the built site with a headless browser, from the committed snapshot.
 
-![Board: the two dollars, three headline numbers, the alert strip, and the table led by the same-moment premium, with old last trades greyed and flags per token](docs/screens/board.png)
+![Board: six indicator tiles (FX, Upbit USDT, dollar premium, median premium, tokens beyond 1% now, positive at $10k), the alert strip, and the table led by the same-moment premium, with old last trades greyed and flags per token](docs/screens/board.png)
 
 ![Detail: the $10,000 walk as three priced steps and the gates it passed, then every conversion with its divisor](docs/screens/detail.png)
 
